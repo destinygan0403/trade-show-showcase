@@ -409,7 +409,14 @@ function TransactionsPanel() {
             <div className="min-w-0">
               <div className="text-sm font-semibold">{kindLabel(t.kind)} · {methodLabel(t.method)}</div>
               <div className="text-[11px] text-muted-foreground truncate">{nameFor(t.user_id)}</div>
-              {t.reference && <div className="text-[11px] text-muted-foreground truncate">Référence : {t.reference}</div>}
+              {t.method === "giftcard" && t.reference ? (
+                <div className="mt-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5">
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-amber-500">Code carte cadeau</div>
+                  <div className="text-sm font-mono font-bold break-all select-all">{t.reference}</div>
+                </div>
+              ) : (
+                t.reference && <div className="text-[11px] text-muted-foreground truncate">Référence : {t.reference}</div>
+              )}
               {t.destination && <div className="text-[11px] text-muted-foreground truncate">Destinataire : {t.destination}</div>}
               {t.card_last4 && <div className="text-[11px] text-muted-foreground">Carte •••• {t.card_last4}</div>}
             </div>
