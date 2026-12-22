@@ -30,6 +30,7 @@ export type Database = {
           timezone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           brand_name?: string
           broker_address?: string
@@ -71,6 +72,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           created_at?: string
@@ -107,6 +109,7 @@ export type Database = {
           verdict: Database["public"]["Enums"]["position_verdict"]
           verdict_amount: number | null
         }
+        ComputedFields: never
         Insert: {
           close_price?: number | null
           closed_at?: string | null
@@ -158,6 +161,7 @@ export type Database = {
           verified: boolean
           withdrawals_blocked: boolean
         }
+        ComputedFields: never
         Insert: {
           account_id?: string
           balance?: number
@@ -204,6 +208,7 @@ export type Database = {
           status: Database["public"]["Enums"]["tx_status"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           admin_note?: string | null
           amount: number
@@ -243,6 +248,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
