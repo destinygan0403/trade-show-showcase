@@ -178,7 +178,7 @@ export function Dashboard() {
 
 
   return (
-    <div className="min-h-screen mx-auto max-w-md pb-32">
+    <div className="min-h-screen min-w-0 mx-auto max-w-md pb-32">
       {navKey !== "Performance" && navKey !== "Trade" && navKey !== "Profile" && (
         <>
           <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 pt-6 pb-4">
@@ -218,9 +218,9 @@ export function Dashboard() {
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-sm">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
                     <span className="truncate font-semibold text-white/95">{p?.display_name ?? "…"}</span>
-                    <span className="text-white/50 text-xs"># {p?.account_id ?? "…"}</span>
+                    <span className="whitespace-nowrap text-muted-foreground text-xs"># {p?.account_id ?? "…"}</span>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     <Tag>{!p?.status || p.status === "Real" ? t("acct.real") : p.status}</Tag>
@@ -235,8 +235,8 @@ export function Dashboard() {
 
               <div className="mt-4 flex items-end justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-[26px] font-bold tracking-tight tabular-nums text-white truncate">
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0">
+                    <span className="max-w-full break-all text-[clamp(1.25rem,6.5vw,1.625rem)] font-bold tracking-tight tabular-nums text-foreground">
                       {formatMoney(balance, currency).replace(` ${currency}`, "")}
                     </span>
                     <span className="text-sm text-white/60">{currency}</span>
@@ -262,8 +262,8 @@ export function Dashboard() {
 
       {navKey === "Accounts" && (
         <>
-          <nav className="px-5 mt-6">
-            <div className="flex items-center gap-1 border-b border-border/60">
+          <nav className="px-3 sm:px-5 mt-6">
+            <div className="flex items-stretch overflow-x-auto overscroll-x-contain border-b border-border/60">
               {(["Open", "Pending", "Closed", "History"] as const).map((tabKey) => {
                 const active = tab === tabKey;
                 const count =
@@ -275,13 +275,14 @@ export function Dashboard() {
                   <button
                     key={tabKey}
                     onClick={() => setTab(tabKey)}
-                    className={`relative py-3 px-3 text-sm font-medium transition-colors ${
+                    aria-current={active ? "page" : undefined}
+                    className={`relative flex flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-2 py-3 text-xs sm:text-sm font-medium transition-colors ${
                       active ? "text-foreground" : "text-muted-foreground"
                     }`}
                   >
                     {t(`tab.${tabKey}` as const)}
                     {count > 0 && (
-                      <span className={`ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                      <span className={`shrink-0 text-[10px] leading-none font-semibold px-1.5 py-1 rounded-full ${
                         active ? "bg-primary/20 text-primary" : "bg-surface-2/70 text-muted-foreground"
                       }`}>{count}</span>
                     )}
@@ -299,7 +300,7 @@ export function Dashboard() {
                   <button
                     key={tx.id}
                     onClick={() => setTxDetail(tx)}
-                    className="w-full text-left grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 border-b border-border/60 bg-surface/30"
+                    className="w-full text-left grid grid-cols-[minmax(0,1fr)_auto] max-[380px]:grid-cols-1 items-center gap-x-3 gap-y-1 px-5 py-3 border-b border-border/60 bg-surface/30"
                   >
                     <div className="min-w-0">
                       <div className="text-sm font-semibold text-white">{t(`kind.${tx.kind}` as const)}</div>
@@ -307,7 +308,7 @@ export function Dashboard() {
                         {t(`method.${tx.method}` as const)} · {new Date(tx.created_at).toLocaleString(LOCALES[lang])}
                       </div>
                     </div>
-                    <div className="text-right shrink-0 tabular-nums">
+                    <div className="text-right max-[380px]:text-left shrink-0 tabular-nums">
                       <div
                         className="text-sm font-semibold"
                         style={{ color: tx.kind === "deposit" ? "var(--color-profit)" : "var(--color-loss)" }}
@@ -325,7 +326,7 @@ export function Dashboard() {
           ) : list.length > 0 ? (
             <section className="mt-4">
               <div className="flex items-center justify-between px-5 pb-2">
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
                   <span className="text-xs text-muted-foreground">{t("totalPL")}</span>
                   <span
                     className="text-sm font-semibold tabular-nums"
@@ -524,10 +525,10 @@ function PositionRow({
   const positive = pl >= 0;
   const sideColor = side === "Sell" ? "var(--color-loss)" : "var(--color-profit)";
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-5 py-3 border-b border-border/60 bg-surface/30">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] min-[400px]:grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2 px-5 py-3 border-b border-border/60 bg-surface/30">
       <div className="min-w-0">
         <div className="text-sm font-semibold text-white">{symbol}</div>
-        <div className="mt-0.5 text-xs truncate">
+        <div className="mt-0.5 text-xs leading-relaxed break-words">
           <span style={{ color: sideColor }} className="font-medium">{t(`side.${side}` as const)} {lot.toFixed(2)} {t("lot")}</span>{" "}
           <span className="text-white/60">{t("at")}</span>{" "}
           <span className="text-white/80 tabular-nums">{formatNumber(openPrice)}</span>
@@ -542,7 +543,7 @@ function PositionRow({
       {canClose && (
         <button
           onClick={onClose}
-          className="text-[10px] font-semibold px-2 py-1 rounded border border-border/60 hover:bg-accent"
+          className="max-[399px]:col-span-2 max-[399px]:justify-self-end whitespace-nowrap text-[10px] font-semibold px-2 py-1 rounded border border-border/60 hover:bg-accent"
         >
           {t("close")}
         </button>
@@ -553,9 +554,9 @@ function PositionRow({
 
 function NavItem({ icon, label, active, onClick }: { icon: React.ReactNode; label: string; active?: boolean; onClick?: () => void }) {
   return (
-    <button onClick={onClick} className="flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium active:scale-95 transition">
+    <button onClick={onClick} className="flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 py-2.5 text-[clamp(0.5625rem,2.5vw,0.625rem)] font-medium active:scale-95 transition">
       <span style={{ color: active ? "var(--color-electric)" : undefined }} className={active ? "" : "text-muted-foreground"}>{icon}</span>
-      <span style={{ color: active ? "var(--color-electric)" : undefined }} className={active ? "" : "text-muted-foreground"}>{label}</span>
+      <span style={{ color: active ? "var(--color-electric)" : undefined }} className={`max-w-full whitespace-nowrap ${active ? "" : "text-muted-foreground"}`}>{label}</span>
     </button>
   );
 }

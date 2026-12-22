@@ -246,12 +246,12 @@ export function TransactionModal({
           <button onClick={onClose} className="p-2 rounded-full hover:bg-accent"><X size={18} /></button>
         </div>
 
-        <div className="grid grid-cols-5 gap-1 p-1 bg-background/60 rounded-lg mb-4">
+        <div className="flex items-stretch gap-1 overflow-x-auto overscroll-x-contain p-1 bg-background/60 rounded-lg mb-4">
           {methods.map((m) => (
             <button
               key={m.id}
               onClick={() => setMethod(m.id)}
-              className={`py-2 text-[11px] font-semibold rounded-md ${
+              className={`flex-1 shrink-0 whitespace-nowrap px-3 py-2 text-[11px] font-semibold rounded-md ${
                 method === m.id ? "bg-primary text-primary-foreground" : "text-muted-foreground"
               }`}
             >

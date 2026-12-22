@@ -61,14 +61,14 @@ export function TradeView({
       <div className="px-4 pb-3 grid grid-cols-2 gap-2">
         <button
           onClick={onNewOrder}
-          className="py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-xs"
+          className="min-w-0 px-2 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-xs"
         >
           {t("trade.open")}
         </button>
         <button
           onClick={onCloseAll}
           disabled={!hasPositions}
-          className="py-2.5 rounded-xl border border-border font-semibold text-xs disabled:opacity-40"
+          className="min-w-0 px-2 py-2.5 rounded-xl border border-border font-semibold text-xs disabled:opacity-40"
         >
           {t("trade.closeAll")}
         </button>
@@ -94,8 +94,8 @@ export function TradeView({
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between">
-      <span className="text-[15px] text-white/85">{label}</span>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3">
+      <span className="min-w-0 text-[15px] text-foreground">{label}</span>
       <span className="text-[15px] font-semibold text-white tabular-nums">{value}</span>
     </div>
   );
@@ -112,7 +112,7 @@ function MtPositionRow({
   const plColor = pos.live_pl >= 0 ? "var(--color-profit)" : "var(--color-loss)";
   const fmt = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
   return (
-    <div className="grid grid-cols-[1fr_auto_auto] items-center gap-3 px-4 py-3 border-b border-border/40">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] min-[400px]:grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2 px-4 py-3 border-b border-border/40">
       <div className="min-w-0">
         <div className="text-[15px] leading-tight">
           <span className="font-semibold text-white">{pos.symbol ?? "XAUUSD"} </span>
@@ -120,7 +120,7 @@ function MtPositionRow({
             {t(`side.${pos.side}` as const).toLowerCase()} {Number(pos.lot).toFixed(2)}
           </span>
         </div>
-        <div className="mt-1 flex items-center gap-1.5 text-[13px] text-white/70 tabular-nums">
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[13px] text-muted-foreground tabular-nums">
           <span>{fmt(Number(pos.open_price))}</span>
           <ArrowRight size={12} className="text-white/40" />
           <span>{fmt(pos.live_price)}</span>
@@ -130,7 +130,7 @@ function MtPositionRow({
         {pos.live_pl >= 0 ? "" : "-"}
         {Math.abs(pos.live_pl).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
       </div>
-      <button onClick={onClose} className="text-[10px] font-semibold px-2 py-1 rounded border border-border/60">
+      <button onClick={onClose} className="max-[399px]:col-span-2 max-[399px]:justify-self-end whitespace-nowrap text-[10px] font-semibold px-2 py-1 rounded border border-border/60">
         {t("close")}
       </button>
     </div>
@@ -267,14 +267,14 @@ export function PerformanceView() {
           <button
             key={r}
             onClick={() => setTf(r)}
-            className={`text-[11px] font-semibold px-2.5 py-1 rounded transition ${
+            className={`shrink-0 whitespace-nowrap text-[11px] font-semibold px-2.5 py-1 rounded transition ${
               tf === r ? "bg-primary/25 text-primary" : "text-muted-foreground"
             }`}
           >
             {r}
           </button>
         ))}
-        <div className="ml-auto text-[10px] text-muted-foreground">EUR/USD · {tf}</div>
+        <div className="ml-auto shrink-0 whitespace-nowrap text-[10px] text-muted-foreground">EUR/USD · {tf}</div>
       </div>
 
       <div className="flex-1 min-h-0 px-2 py-2">
@@ -365,11 +365,11 @@ export function ProfileView({
           {initials}
         </div>
         <div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-lg font-semibold text-white">{profile?.display_name ?? "…"}</span>
+          <div className="flex min-w-0 items-center justify-center gap-1.5">
+            <span className="min-w-0 break-words text-lg font-semibold text-white">{profile?.display_name ?? "…"}</span>
             {profile?.verified && <BadgeCheck size={18} className="text-primary" />}
           </div>
-          <div className="text-xs text-muted-foreground">{email}</div>
+          <div className="break-all text-xs text-muted-foreground">{email}</div>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {profile?.verified ? (
@@ -391,7 +391,7 @@ export function ProfileView({
       <Group title={t("profile.groupAccount")}>{accountRows.map((r, i) => <Row key={r.label} first={i === 0} {...r} />)}</Group>
 
       <div className="rounded-2xl border border-border/60 bg-surface/60">
-        <div className="px-4 py-3 flex items-center justify-between">
+        <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="text-muted-foreground">{isLight ? <Sun size={16} /> : <Moon size={16} />}</span>
             <div>
@@ -462,12 +462,12 @@ function Row({ icon, label, value, first }: { icon: React.ReactNode; label: stri
   return (
     <button
       onClick={() => toast(label)}
-      className={`w-full grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 px-4 py-3.5 text-left ${first ? "" : "border-t border-border/50"}`}
+      className={`w-full grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3.5 text-left ${first ? "" : "border-t border-border/50"}`}
     >
       <span className="text-muted-foreground">{icon}</span>
-      <span className="text-sm text-white">{label}</span>
-      <span className="text-xs text-muted-foreground truncate max-w-[45vw]">{value ?? ""}</span>
-      <ChevronRight size={14} className="text-muted-foreground" />
+      <span className="min-w-0 break-words text-sm text-foreground">{label}</span>
+      <ChevronRight size={14} className="shrink-0 text-muted-foreground" />
+      {value && <span className="col-start-2 col-span-2 min-w-0 break-all text-xs text-muted-foreground">{value}</span>}
     </button>
   );
 }
