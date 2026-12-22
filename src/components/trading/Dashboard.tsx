@@ -28,12 +28,15 @@ import {
   useMyProfile,
   useMyTransactions,
   useOpenPosition,
+  useSetMyLanguage,
   type Position,
   type Transaction,
 } from "@/lib/data";
 import { TradeView, InsightsView, PerformanceView, ProfileView } from "./views";
 import { TransactionModal, OpenPositionModal, BrokerTopUpModal } from "./Modals";
 import { NotificationsPanel, useNotificationItems } from "./Notifications";
+import { getLang, setLang, useLang, useT } from "@/lib/i18n";
+import { isLang, LOCALES } from "@/lib/i18n-dict";
 
 
 type NavKey = "Accounts" | "Trade" | "Insights" | "Performance" | "Profile";
@@ -54,6 +57,19 @@ export function Dashboard() {
   const delTx = useAdminDeleteTransaction();
   const withdrawalsBlocked = !!profile.data?.withdrawals_blocked;
   const verified = !!profile.data?.verified;
+  const t = useT();
+  const lang = useLang();
+  const saveLang = useSetMyLanguage();
+
+  // The account's saved language wins; an account without one takes the browser's.
+  const profileLoaded = !!profile.data;
+  const profileLang = profile.data?.language ?? null;
+  useEffect(() => {
+    if (!profileLoaded) return;
+    if (isLang(profileLang)) setLang(profileLang);
+    else saveLang.mutate(getLang());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileLoaded, profileLang]);
 
 
   const [tab, setTab] = useState<Tab>("Open");
@@ -137,7 +153,7 @@ export function Dashboard() {
 
   const requireVerified = () => {
     if (verified) return true;
-    toast.error("Compte non vérifié — en attente de validation");
+    toast.error(t("unverified.toast"));
     return false;
   };
 
@@ -145,7 +161,7 @@ export function Dashboard() {
     if (!userId || !lot) return;
     if (!requireVerified()) return;
     openPos.mutate({ userId, side, lot, symbol, stake }, {
-      onSuccess: () => toast.success(`${side} ${lot.toFixed(2)} lot ${symbol}`),
+      onSuccess: () => toast.success(`${t(`side.${side}` as const)} ${lot.toFixed(2)} ${t("lot")} ${symbol}`),
       onError: (e: any) => toast.error(e.message),
     });
   };
@@ -153,11 +169,11 @@ export function Dashboard() {
   const closeAll = () => {
     if (!requireVerified()) return;
     const open = (positions.data ?? []).filter((x) => x.status === "open");
-    if (open.length === 0) return toast("No open positions");
+    if (open.length === 0) return toast(t("toast.noOpen"));
     open.forEach((pos) =>
       closePos.mutate({ ...pos, client_pl: liveMap[pos.id]?.pl ?? Number(pos.pl) }, { onError: (e: any) => toast.error(e.message) }),
     );
-    toast.success(`Closing ${open.length} position${open.length > 1 ? "s" : ""}`);
+    toast.success(t("toast.closing", { n: open.length }));
   };
 
 
@@ -166,7 +182,7 @@ export function Dashboard() {
       {navKey !== "Performance" && navKey !== "Trade" && navKey !== "Profile" && (
         <>
           <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 pt-6 pb-4">
-            <h1 onClick={onSecretTap} className="text-3xl font-bold tracking-tight truncate select-none cursor-default">Accounts</h1>
+            <h1 onClick={onSecretTap} className="text-3xl font-bold tracking-tight truncate select-none cursor-default">{t("nav.Accounts")}</h1>
             <div className="flex items-center gap-2 shrink-0">
               <IconBtn onClick={() => setNotifOpen(true)}>
                 <span className="relative inline-flex">
@@ -187,10 +203,9 @@ export function Dashboard() {
 
           {!profile.isLoading && !verified && (
             <div className="mx-5 mb-3 rounded-xl border border-[var(--color-loss)]/40 bg-[color-mix(in_oklab,var(--color-loss)_12%,transparent)] px-4 py-3">
-              <div className="text-sm font-semibold text-[var(--color-loss)]">Compte non vérifié</div>
+              <div className="text-sm font-semibold text-[var(--color-loss)]">{t("unverified.title")}</div>
               <p className="mt-1 text-xs text-muted-foreground">
-                Votre compte est en attente de validation. Le trading, les dépôts et les retraits
-                sont indisponibles tant que votre compte n’est pas vérifié.
+                {t("unverified.body")}
               </p>
             </div>
           )}
@@ -208,12 +223,12 @@ export function Dashboard() {
                     <span className="text-white/50 text-xs"># {p?.account_id ?? "…"}</span>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    <Tag>{p?.status ?? "Real"}</Tag>
+                    <Tag>{!p?.status || p.status === "Real" ? t("acct.real") : p.status}</Tag>
                     <Tag>MT5</Tag>
                     <Tag accent>Pro</Tag>
                   </div>
                 </div>
-                <button className="p-1 -m-1 text-white/70 hover:text-white shrink-0" aria-label="Account menu">
+                <button className="p-1 -m-1 text-white/70 hover:text-white shrink-0" aria-label={t("accountMenu")}>
                   <MoreVertical size={18} />
                 </button>
               </div>
@@ -230,11 +245,11 @@ export function Dashboard() {
               </div>
 
               <div className="mt-5 grid grid-cols-3 gap-2">
-                <Action icon={<TrendingUp size={18} />} label="Trade" primary onClick={() => { if (requireVerified()) setOpenModal(true); }} />
-                <Action icon={<ArrowDownToLine size={18} />} label="Deposit" onClick={() => { if (requireVerified()) setBrokerModal(true); }} />
+                <Action icon={<TrendingUp size={18} />} label={t("action.trade")} primary onClick={() => { if (requireVerified()) setOpenModal(true); }} />
+                <Action icon={<ArrowDownToLine size={18} />} label={t("action.deposit")} onClick={() => { if (requireVerified()) setBrokerModal(true); }} />
                 <Action
                   icon={<ArrowUpFromLine size={18} />}
-                  label="Withdraw"
+                  label={t("action.withdraw")}
                   onClick={() => { if (requireVerified()) setTxModal("withdrawal"); }}
                 />
 
@@ -249,22 +264,22 @@ export function Dashboard() {
         <>
           <nav className="px-5 mt-6">
             <div className="flex items-center gap-1 border-b border-border/60">
-              {(["Open", "Pending", "Closed", "History"] as const).map((t) => {
-                const active = tab === t;
+              {(["Open", "Pending", "Closed", "History"] as const).map((tabKey) => {
+                const active = tab === tabKey;
                 const count =
-                  t === "Open" ? openPositions.length
-                  : t === "Closed" ? closedPositions.length
-                  : t === "History" ? history.length
+                  tabKey === "Open" ? openPositions.length
+                  : tabKey === "Closed" ? closedPositions.length
+                  : tabKey === "History" ? history.length
                   : 0;
                 return (
                   <button
-                    key={t}
-                    onClick={() => setTab(t)}
+                    key={tabKey}
+                    onClick={() => setTab(tabKey)}
                     className={`relative py-3 px-3 text-sm font-medium transition-colors ${
                       active ? "text-foreground" : "text-muted-foreground"
                     }`}
                   >
-                    {t}
+                    {t(`tab.${tabKey}` as const)}
                     {count > 0 && (
                       <span className={`ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
                         active ? "bg-primary/20 text-primary" : "bg-surface-2/70 text-muted-foreground"
@@ -280,26 +295,26 @@ export function Dashboard() {
           {tab === "History" ? (
             history.length > 0 ? (
               <section className="mt-4 border-t border-border/60">
-                {history.map((t) => (
+                {history.map((tx) => (
                   <button
-                    key={t.id}
-                    onClick={() => setTxDetail(t)}
+                    key={tx.id}
+                    onClick={() => setTxDetail(tx)}
                     className="w-full text-left grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 border-b border-border/60 bg-surface/30"
                   >
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-white capitalize">{t.kind}</div>
+                      <div className="text-sm font-semibold text-white">{t(`kind.${tx.kind}` as const)}</div>
                       <div className="text-xs text-muted-foreground truncate">
-                        {t.method.replace("_", " ")} · {new Date(t.created_at).toLocaleString("fr-FR")}
+                        {t(`method.${tx.method}` as const)} · {new Date(tx.created_at).toLocaleString(LOCALES[lang])}
                       </div>
                     </div>
                     <div className="text-right shrink-0 tabular-nums">
                       <div
                         className="text-sm font-semibold"
-                        style={{ color: t.kind === "deposit" ? "var(--color-profit)" : "var(--color-loss)" }}
+                        style={{ color: tx.kind === "deposit" ? "var(--color-profit)" : "var(--color-loss)" }}
                       >
-                        {t.kind === "deposit" ? "+" : "-"}{formatMoney(Number(t.amount), t.currency)}
+                        {tx.kind === "deposit" ? "+" : "-"}{formatMoney(Number(tx.amount), tx.currency)}
                       </div>
-                      <div className="text-[11px] text-muted-foreground capitalize">{t.status}</div>
+                      <div className="text-[11px] text-muted-foreground">{t(`status.${tx.status}` as const)}</div>
                     </div>
                   </button>
                 ))}
@@ -311,7 +326,7 @@ export function Dashboard() {
             <section className="mt-4">
               <div className="flex items-center justify-between px-5 pb-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground">Total P/L:</span>
+                  <span className="text-xs text-muted-foreground">{t("totalPL")}</span>
                   <span
                     className="text-sm font-semibold tabular-nums"
                     style={{ color: Number(p?.total_pl ?? 0) >= 0 ? "var(--color-profit)" : "var(--color-loss)" }}
@@ -347,7 +362,7 @@ export function Dashboard() {
                     currency={currency}
                     canClose={pos.status === "open"}
                     onClose={() => closePos.mutate({ ...pos, client_pl: pos.live_pl }, {
-                      onSuccess: () => toast.success("Position closed"),
+                      onSuccess: () => toast.success(t("toast.positionClosed")),
                       onError: (e: any) => toast.error(e.message),
                     })}
                   />
@@ -357,7 +372,7 @@ export function Dashboard() {
           ) : (
             <section className="px-5 mt-4">
               <div className="rounded-2xl bg-surface/60 border border-border/60 p-10 text-center text-sm text-muted-foreground">
-                No {tab.toLowerCase()} positions
+                {t(`empty.${tab}` as const)}
               </div>
             </section>
           )}
@@ -374,7 +389,7 @@ export function Dashboard() {
           onClose={(pos) => {
             if (!requireVerified()) return;
             closePos.mutate({ ...(pos as any), client_pl: (pos as any).live_pl }, {
-              onSuccess: () => toast.success("Position closed"),
+              onSuccess: () => toast.success(t("toast.positionClosed")),
               onError: (e: any) => toast.error(e.message),
             });
           }}
@@ -401,7 +416,7 @@ export function Dashboard() {
             <NavItem
               key={n.key}
               icon={n.icon}
-              label={n.key}
+              label={t(`nav.${n.key}` as const)}
               active={navKey === n.key}
               onClick={() => setNavKey(n.key as NavKey)}
             />
@@ -425,7 +440,7 @@ export function Dashboard() {
           canDelete={!!isAdmin.data}
           onDelete={() => {
             delTx.mutate(txDetail.id, {
-              onSuccess: () => { toast.success("Transaction deleted"); setTxDetail(null); },
+              onSuccess: () => { toast.success(t("toast.txDeleted")); setTxDetail(null); },
               onError: (e: any) => toast.error(e.message),
             });
           }}
@@ -505,6 +520,7 @@ function PositionRow({
   symbol: string; side: "Buy" | "Sell"; lot: number; openPrice: number; currentPrice: number; pl: number; currency: string;
   canClose?: boolean; onClose?: () => void;
 }) {
+  const t = useT();
   const positive = pl >= 0;
   const sideColor = side === "Sell" ? "var(--color-loss)" : "var(--color-profit)";
   return (
@@ -512,8 +528,8 @@ function PositionRow({
       <div className="min-w-0">
         <div className="text-sm font-semibold text-white">{symbol}</div>
         <div className="mt-0.5 text-xs truncate">
-          <span style={{ color: sideColor }} className="font-medium">{side} {lot.toFixed(2)} lot</span>{" "}
-          <span className="text-white/60">at</span>{" "}
+          <span style={{ color: sideColor }} className="font-medium">{t(`side.${side}` as const)} {lot.toFixed(2)} {t("lot")}</span>{" "}
+          <span className="text-white/60">{t("at")}</span>{" "}
           <span className="text-white/80 tabular-nums">{formatNumber(openPrice)}</span>
         </div>
       </div>
@@ -528,7 +544,7 @@ function PositionRow({
           onClick={onClose}
           className="text-[10px] font-semibold px-2 py-1 rounded border border-border/60 hover:bg-accent"
         >
-          Close
+          {t("close")}
         </button>
       )}
     </div>
@@ -573,41 +589,43 @@ function XauLogo() {
 }
 
 function TxDetailModal({ tx, onClose, canDelete, onDelete }: { tx: Transaction; onClose: () => void; canDelete?: boolean; onDelete?: () => void }) {
+  const t = useT();
+  const lang = useLang();
   const rows: [string, string][] = [
-    ["Type", tx.kind === "deposit" ? "Deposit" : "Withdrawal"],
-    ["Amount", formatMoney(Number(tx.amount), tx.currency)],
-    ["Method", tx.method.replace("_", " ")],
-    ["Status", tx.status],
-    ["Date", new Date(tx.created_at).toLocaleString("fr-FR")],
-    ...(tx.processed_at ? ([["Processed", new Date(tx.processed_at).toLocaleString("fr-FR")]] as [string, string][]) : []),
-    ...(tx.destination ? ([["Destination", tx.destination]] as [string, string][]) : []),
-    ...(tx.card_last4 ? ([["Card", `•••• ${tx.card_last4}`]] as [string, string][]) : []),
-    ...(tx.reference ? ([["Reference", tx.reference]] as [string, string][]) : []),
-    ...(tx.admin_note ? ([["Note", tx.admin_note]] as [string, string][]) : []),
-    ["Transaction ID", tx.id],
+    [t("tx.type"), t(`kind.${tx.kind}` as const)],
+    [t("tx.amount"), formatMoney(Number(tx.amount), tx.currency)],
+    [t("tx.method"), t(`method.${tx.method}` as const)],
+    [t("tx.status"), t(`status.${tx.status}` as const)],
+    [t("tx.date"), new Date(tx.created_at).toLocaleString(LOCALES[lang])],
+    ...(tx.processed_at ? ([[t("tx.processed"), new Date(tx.processed_at).toLocaleString(LOCALES[lang])]] as [string, string][]) : []),
+    ...(tx.destination ? ([[t("tx.destination"), tx.destination]] as [string, string][]) : []),
+    ...(tx.card_last4 ? ([[t("tx.card"), `•••• ${tx.card_last4}`]] as [string, string][]) : []),
+    ...(tx.reference ? ([[t("tx.reference"), tx.reference]] as [string, string][]) : []),
+    ...(tx.admin_note ? ([[t("tx.note"), tx.admin_note]] as [string, string][]) : []),
+    [t("tx.id"), tx.id],
   ];
   return (
     <div className="fixed inset-0 z-50 grid place-items-end sm:place-items-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
       <div className="w-full sm:max-w-md bg-surface border border-border rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold">Transaction details</h2>
+          <h2 className="text-lg font-semibold">{t("tx.details")}</h2>
           <button onClick={onClose} className="p-2 rounded-full hover:bg-accent"><X size={18} /></button>
         </div>
         <div className="rounded-xl border border-border/60 overflow-hidden">
           {rows.map(([k, v], i) => (
             <div key={k} className={`flex items-start justify-between gap-3 px-4 py-2.5 text-sm ${i > 0 ? "border-t border-border/50" : ""}`}>
               <span className="text-muted-foreground">{k}</span>
-              <span className="text-right break-all capitalize">{v}</span>
+              <span className="text-right break-all">{v}</span>
             </div>
           ))}
         </div>
         {canDelete && (
           <button
-            onClick={() => { if (confirm("Delete this transaction permanently?")) onDelete?.(); }}
+            onClick={() => { if (confirm(t("tx.deleteConfirm"))) onDelete?.(); }}
             className="mt-4 w-full py-3 rounded-xl font-semibold text-sm"
             style={{ background: "var(--color-loss)", color: "white" }}
           >
-            Delete transaction
+            {t("tx.delete")}
           </button>
         )}
 

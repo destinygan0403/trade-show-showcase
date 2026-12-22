@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { toast, Toaster } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
+import { setLang, useLang, useT } from "@/lib/i18n";
+import { LANGS, LANG_NAMES } from "@/lib/i18n-dict";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -37,6 +39,8 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const t = useT();
+  const lang = useLang();
 
   useEffect(() => {
     if (session) nav({ to: "/dashboard", replace: true });
@@ -49,29 +53,29 @@ function AuthPage() {
       if (mode === "signin") {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        toast.success("Welcome back");
+        toast.success(t("auth.welcome"));
       } else if (mode === "signup") {
         const { error } = await supabase.auth.signUp({
           email,
           password,
           options: {
             emailRedirectTo: window.location.origin,
-            data: { display_name: name || email.split("@")[0] },
+            data: { display_name: name || email.split("@")[0], language: lang },
           },
         });
         if (error) throw error;
-        toast.success("Account created — you can sign in now.");
+        toast.success(t("auth.created"));
         setMode("signin");
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}/reset-password`,
         });
         if (error) throw error;
-        toast.success("Password reset link sent to your email.");
+        toast.success(t("auth.resetSent"));
         setMode("signin");
       }
     } catch (err: any) {
-      toast.error(err.message ?? "Something went wrong");
+      toast.error(err.message ?? t("auth.error"));
     } finally {
       setBusy(false);
     }
@@ -89,7 +93,7 @@ function AuthPage() {
             OB
           </div>
           <h1 className="mt-4 text-2xl font-bold">OTC BROKER</h1>
-          <p className="text-sm text-muted-foreground">Global trading services</p>
+          <p className="text-sm text-muted-foreground">{t("auth.tagline")}</p>
         </div>
 
         <div className="rounded-2xl border border-border/60 bg-surface/60 p-5 shadow-xl">
@@ -102,23 +106,43 @@ function AuthPage() {
                   mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground"
                 }`}
               >
-                {m === "signin" ? "Sign in" : "Sign up"}
+                {m === "signin" ? t("auth.signIn") : t("auth.signUp")}
               </button>
             ))}
           </div>
 
           <form onSubmit={onSubmit} className="space-y-3">
-            {mode === "signup" && <Input label="Display name" value={name} onChange={setName} placeholder="Jane Doe" />}
+            {mode === "signup" && <Input label={t("auth.displayName")} value={name} onChange={setName} placeholder="Jane Doe" />}
             <Input
-              label="Email"
+              label={t("profile.email")}
               type="email"
               value={email}
               onChange={setEmail}
               placeholder="you@example.com"
               required
             />
+            {mode === "signup" && (
+              <div>
+                <span className="text-[11px] uppercase tracking-wider text-muted-foreground">{t("profile.language")}</span>
+                <div className="mt-1 grid grid-cols-3 gap-1 p-1 bg-background/60 rounded-lg border border-border">
+                  {LANGS.map((l) => (
+                    <button
+                      key={l}
+                      type="button"
+                      onClick={() => setLang(l)}
+                      aria-pressed={lang === l}
+                      className={`py-2 text-xs font-semibold rounded-md transition ${
+                        lang === l ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+                      }`}
+                    >
+                      {LANG_NAMES[l]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {mode !== "forgot" && (
-              <Input label="Password" type="password" value={password} onChange={setPassword} required minLength={6} />
+              <Input label={t("auth.password")} type="password" value={password} onChange={setPassword} required minLength={6} />
             )}
 
             <button
@@ -127,12 +151,12 @@ function AuthPage() {
               className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 disabled:opacity-60"
             >
               {busy
-                ? "Please wait…"
+                ? t("auth.wait")
                 : mode === "signin"
-                  ? "Sign in"
+                  ? t("auth.signIn")
                   : mode === "signup"
-                    ? "Create account"
-                    : "Send reset link"}
+                    ? t("auth.create")
+                    : t("auth.sendReset")}
             </button>
 
             {mode === "signin" && (
@@ -141,7 +165,7 @@ function AuthPage() {
                 onClick={() => setMode("forgot")}
                 className="w-full text-xs text-muted-foreground hover:text-foreground"
               >
-                Forgot password?
+                {t("auth.forgot")}
               </button>
             )}
             {mode === "forgot" && (
@@ -150,12 +174,23 @@ function AuthPage() {
                 onClick={() => setMode("signin")}
                 className="w-full text-xs text-muted-foreground hover:text-foreground"
               >
-                Back to sign in
+                {t("auth.backToSignIn")}
               </button>
             )}
           </form>
         </div>
-        <p className="mt-6 text-[11px] text-center text-muted-foreground"></p>
+        <div className="mt-6 flex justify-center gap-3 text-[11px] text-muted-foreground">
+          {LANGS.map((l) => (
+            <button
+              key={l}
+              type="button"
+              onClick={() => setLang(l)}
+              className={lang === l ? "font-semibold text-foreground" : "hover:text-foreground"}
+            >
+              {LANG_NAMES[l]}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

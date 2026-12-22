@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isTradableSymbol, DEFAULT_SYMBOL } from "./symbols";
+import { isLang, translate, type Lang } from "./i18n-dict";
 
 type Side = "Buy" | "Sell";
 
@@ -21,13 +22,14 @@ export const openPosition = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const userId = context.userId;
 
-    const { data: vProf } = await supabaseAdmin.from("profiles").select("verified").eq("id", userId).maybeSingle();
-    if (!vProf?.verified) throw new Error("Compte non vérifié — en attente de validation");
+    const { data: vProf } = await supabaseAdmin.from("profiles").select("verified,language").eq("id", userId).maybeSingle();
+    const lang: Lang = isLang(vProf?.language) ? vProf.language : "en";
+    if (!vProf?.verified) throw new Error(translate(lang, "srv.unverified"));
 
 
     if (data.stake > 0) {
       const { data: bal } = await supabaseAdmin.from("profiles").select("balance").eq("id", userId).maybeSingle();
-      if (!bal || Number(bal.balance) < data.stake) throw new Error("Solde insuffisant pour ouvrir cette position");
+      if (!bal || Number(bal.balance) < data.stake) throw new Error(translate(lang, "srv.insufficientForPosition"));
     }
 
     const { data: inserted, error } = await supabaseAdmin
@@ -52,8 +54,12 @@ export const openPosition = createServerFn({ method: "POST" })
     }
     await supabaseAdmin.from("notifications").insert({
       user_id: userId,
-      title: `Position ouverte — ${data.side} ${data.symbol}`,
-      body: `${data.side} ${data.lot.toFixed(2)} lot à ${data.open_price.toFixed(3)}${data.stake > 0 ? ` · montant investi ${data.stake.toFixed(2)}` : ""}.`,
+      title: translate(lang, "srv.posOpened.title", { side: translate(lang, `side.${data.side}`), symbol: data.symbol }),
+      body: `${translate(lang, "srv.posOpened.body", {
+        side: translate(lang, `side.${data.side}`),
+        lot: data.lot.toFixed(2),
+        price: data.open_price.toFixed(3),
+      })}${data.stake > 0 ? translate(lang, "srv.posOpened.stake", { stake: data.stake.toFixed(2) }) : ""}.`,
     });
 
 
@@ -147,18 +153,25 @@ export const closePosition = createServerFn({ method: "POST" })
     if (rpcErr) throw new Error(rpcErr.message);
     const newBalance = newBalanceRaw === null || newBalanceRaw === undefined ? undefined : Number(newBalanceRaw);
 
-    await supabaseAdmin.from("notifications").insert({
-      user_id: userId,
-      title: `Position fermée — ${pl >= 0 ? "Gain" : "Perte"} ${pl >= 0 ? "+" : ""}${pl.toFixed(2)}`,
-      body: `${pos.side} ${Number(pos.lot).toFixed(2)} lot ${pos.symbol} clôturée à ${closePrice.toFixed(3)}.`,
-    });
-
-
     const { data: prof } = await supabaseAdmin
       .from("profiles")
-      .select("email,display_name,currency")
+      .select("email,display_name,currency,language")
       .eq("id", userId)
       .maybeSingle();
+    const lang: Lang = isLang(prof?.language) ? prof.language : "en";
+
+    await supabaseAdmin.from("notifications").insert({
+      user_id: userId,
+      title: translate(lang, pl >= 0 ? "srv.posClosed.gain" : "srv.posClosed.loss", {
+        pl: `${pl >= 0 ? "+" : ""}${pl.toFixed(2)}`,
+      }),
+      body: translate(lang, "srv.posClosed.body", {
+        side: translate(lang, pos.side === "Sell" ? "side.Sell" : "side.Buy"),
+        lot: Number(pos.lot).toFixed(2),
+        symbol: String(pos.symbol),
+        price: closePrice.toFixed(3),
+      }),
+    });
 
     if (prof?.email) {
       const { sendTransactionalEmail, getMailConfig, formatInTz } = await import("./email.server");

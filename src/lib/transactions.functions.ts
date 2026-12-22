@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isLang, translate, type Lang } from "./i18n-dict";
 
 type Method = "bank_transfer" | "card" | "btc" | "usdt" | "giftcard";
 type Kind = "deposit" | "withdrawal";
@@ -25,12 +26,13 @@ export const submitTransaction = createServerFn({ method: "POST" })
 
     const { data: prof, error: pErr } = await supabaseAdmin
       .from("profiles")
-      .select("balance,currency,verified")
+      .select("balance,currency,verified,language")
       .eq("id", userId)
       .maybeSingle();
     if (pErr) throw new Error(pErr.message);
     if (!prof) throw new Error("Profile not found");
-    if (!prof.verified) throw new Error("Compte non vérifié — en attente de validation");
+    const lang: Lang = isLang(prof.language) ? prof.language : "en";
+    if (!prof.verified) throw new Error(translate(lang, "srv.unverified"));
 
 
     const balance = Number(prof.balance);
@@ -69,8 +71,8 @@ export const submitTransaction = createServerFn({ method: "POST" })
       });
       await supabaseAdmin.from("notifications").insert({
         user_id: userId,
-        title: "Withdrawal declined",
-        body: `Insufficient funds for a withdrawal of ${data.amount.toFixed(2)} ${currency}.`,
+        title: translate(lang, "srv.wdRefused.title"),
+        body: translate(lang, "srv.wdRefused.body", { amount: `${data.amount.toFixed(2)} ${currency}` }),
       });
       if (profFull?.email) {
         await sendTransactionalEmail({
@@ -94,7 +96,7 @@ export const submitTransaction = createServerFn({ method: "POST" })
           },
         });
       }
-      throw new Error("Insufficient funds");
+      throw new Error(translate(lang, "srv.insufficientFunds"));
     }
 
     const isDeposit = data.kind === "deposit";
@@ -130,10 +132,10 @@ export const submitTransaction = createServerFn({ method: "POST" })
     const label = isDeposit ? "Deposit" : "Withdrawal";
     await supabaseAdmin.from("notifications").insert({
       user_id: userId,
-      title: isDeposit ? "Deposit confirmed" : "Withdrawal submitted",
-      body: isDeposit
-        ? `Your deposit of ${data.amount.toFixed(2)} ${currency} has been processed.`
-        : `Your withdrawal of ${data.amount.toFixed(2)} ${currency} is being processed.`,
+      title: translate(lang, isDeposit ? "srv.depConfirmed.title" : "srv.wdSubmitted.title"),
+      body: translate(lang, isDeposit ? "srv.depConfirmed.body" : "srv.wdSubmitted.body", {
+        amount: `${data.amount.toFixed(2)} ${currency}`,
+      }),
     });
 
     if (profFull?.email) {

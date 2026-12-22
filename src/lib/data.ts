@@ -99,6 +99,17 @@ export function useMarkNotificationsRead() {
   });
 }
 
+export function useSetMyLanguage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (lang: "en" | "fr" | "es") => {
+      const { error } = await supabase.rpc("set_my_language", { _lang: lang });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["profile"] }),
+  });
+}
+
 export function useAppSettings() {
 
   return useQuery({

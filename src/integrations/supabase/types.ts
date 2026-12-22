@@ -155,6 +155,7 @@ export type Database = {
           display_name: string
           email: string
           id: string
+          language: string | null
           status: string
           total_pl: number
           updated_at: string
@@ -170,6 +171,7 @@ export type Database = {
           display_name?: string
           email: string
           id: string
+          language?: string | null
           status?: string
           total_pl?: number
           updated_at?: string
@@ -184,6 +186,7 @@ export type Database = {
           display_name?: string
           email?: string
           id?: string
+          language?: string | null
           status?: string
           total_pl?: number
           updated_at?: string
@@ -283,6 +286,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      set_my_language: { Args: { _lang: string }; Returns: undefined }
     }
     Enums: {
       app_role: "admin" | "user"

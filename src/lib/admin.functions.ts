@@ -1,12 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isLang, translate, type Lang } from "./i18n-dict";
 
 export const adminCreateUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { email: string; password: string; first_name: string; last_name: string }) => {
+  .inputValidator((input: { email: string; password: string; first_name: string; last_name: string; currency?: string }) => {
     if (!input?.email || !input?.password) throw new Error("Email and password required");
     if (input.password.length < 8) throw new Error("Password must be at least 8 characters");
-    return input;
+    return { ...input, currency: input.currency === "EUR" ? "EUR" : "USD" };
   })
   .handler(async ({ data, context }) => {
     // Verify caller is admin (via user-scoped supabase client, respects RLS)
@@ -30,7 +31,7 @@ export const adminCreateUser = createServerFn({ method: "POST" })
 
     // Ensure profile display_name reflects provided name (handle_new_user trigger uses metadata fallback)
     if (created?.user?.id) {
-      await supabaseAdmin.from("profiles").update({ display_name, verified: true }).eq("id", created.user.id);
+      await supabaseAdmin.from("profiles").update({ display_name, verified: true, currency: data.currency }).eq("id", created.user.id);
     }
 
     return { ok: true, id: created?.user?.id ?? null };
@@ -89,7 +90,7 @@ export const adminSettleTransaction = createServerFn({ method: "POST" })
 
     const { data: prof } = await supabaseAdmin
       .from("profiles")
-      .select("email,display_name,balance")
+      .select("email,display_name,balance,language")
       .eq("id", tx.user_id)
       .maybeSingle();
 
@@ -112,12 +113,13 @@ export const adminSettleTransaction = createServerFn({ method: "POST" })
     if (upErr) throw new Error(upErr.message);
 
     const label = isDeposit ? "Deposit" : "Withdrawal";
+    const lang: Lang = isLang(prof?.language) ? prof.language : "en";
     await supabaseAdmin.from("notifications").insert({
       user_id: tx.user_id,
-      title: data.approve ? `${label} completed` : `${label} declined`,
-      body: data.approve
-        ? `Your ${tx.kind} of ${amount.toFixed(2)} ${currency} has been completed.`
-        : `Your ${tx.kind} of ${amount.toFixed(2)} ${currency} could not be completed.`,
+      title: translate(lang, `srv.${isDeposit ? "dep" : "wd"}${data.approve ? "Completed" : "Declined"}.title`),
+      body: translate(lang, `srv.${isDeposit ? "dep" : "wd"}${data.approve ? "Completed" : "Declined"}.body`, {
+        amount: `${amount.toFixed(2)} ${currency}`,
+      }),
     });
 
     const { sendTransactionalEmail, getMailConfig, formatInTz } = await import("./email.server");

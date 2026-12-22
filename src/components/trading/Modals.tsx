@@ -4,11 +4,15 @@ import { toast } from "sonner";
 import QRCode from "qrcode";
 import { useAppSettings, useMyProfile, useRequestTransaction } from "@/lib/data";
 import { SYMBOLS, DEFAULT_SYMBOL } from "@/lib/symbols";
+import { useT } from "@/lib/i18n";
 
 /* ---------- Broker top-up (single deposit method / blocked withdrawals) ---------- */
 export function BrokerTopUpModal({ open, onClose, userId }: { open: boolean; onClose: () => void; userId: string }) {
   const settings = useAppSettings();
   const req = useRequestTransaction();
+  const profile = useMyProfile(userId);
+  const currency = profile.data?.currency ?? "USD";
+  const t = useT();
   const address = settings.data?.broker_address ?? "";
   const qrUrl = settings.data?.broker_qr_url ?? "";
   const [generated, setGenerated] = useState<string>("");
@@ -38,17 +42,17 @@ export function BrokerTopUpModal({ open, onClose, userId }: { open: boolean; onC
     try {
       await navigator.clipboard.writeText(address);
       setCopied(true);
-      toast.success("Address copied");
+      toast.success(t("broker.copied"));
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      toast.error("Copy failed");
+      toast.error(t("broker.copyFailed"));
     }
   };
 
   const submitGiftCard = async () => {
     const amount = Number(giftCardAmount);
-    if (!amount || amount <= 0) return toast.error("Entrez un montant valide");
-    if (giftCardCode.trim().length < 6) return toast.error("Entrez un code de carte cadeau valide");
+    if (!amount || amount <= 0) return toast.error(t("err.amount"));
+    if (giftCardCode.trim().length < 6) return toast.error(t("err.giftCode"));
     try {
       await req.mutateAsync({
         userId,
@@ -57,10 +61,10 @@ export function BrokerTopUpModal({ open, onClose, userId }: { open: boolean; onC
         amount,
         reference: giftCardCode.trim(),
       });
-      toast.success("Recharge par carte cadeau effectuée");
+      toast.success(t("broker.giftDone"));
       onClose();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "La recharge a échoué");
+      toast.error(error instanceof Error ? error.message : t("broker.failed"));
     }
   };
 
@@ -70,11 +74,11 @@ export function BrokerTopUpModal({ open, onClose, userId }: { open: boolean; onC
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             {giftCardOpen && (
-              <button onClick={() => setGiftCardOpen(false)} className="p-2 rounded-full hover:bg-accent" aria-label="Retour">
+              <button onClick={() => setGiftCardOpen(false)} className="p-2 rounded-full hover:bg-accent" aria-label={t("back")}>
                 <ArrowLeft size={18} />
               </button>
             )}
-            <h2 className="text-lg font-semibold">{giftCardOpen ? "Recharge via carte cadeau" : "Recharger le broker"}</h2>
+            <h2 className="text-lg font-semibold">{giftCardOpen ? t("broker.giftTitle") : t("broker.title")}</h2>
           </div>
           <button onClick={onClose} className="p-2 rounded-full hover:bg-accent"><X size={18} /></button>
         </div>
@@ -85,27 +89,27 @@ export function BrokerTopUpModal({ open, onClose, userId }: { open: boolean; onC
               <Gift size={26} />
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Saisissez le montant et le code de votre carte cadeau pour recharger votre compte.
+              {t("broker.giftIntro")}
             </p>
-            <Field label="Montant (USD)" value={giftCardAmount} onChange={setGiftCardAmount} />
-            <Field label="Code de la carte cadeau" value={giftCardCode} onChange={setGiftCardCode} />
+            <Field label={t("broker.amount", { cur: currency })} value={giftCardAmount} onChange={setGiftCardAmount} />
+            <Field label={t("broker.giftCode")} value={giftCardCode} onChange={setGiftCardCode} />
             <button
               onClick={submitGiftCard}
               disabled={req.isPending}
               className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-semibold text-sm disabled:opacity-60"
             >
-              {req.isPending ? "Traitement…" : "Recharger via carte cadeau"}
+              {req.isPending ? t("broker.processing") : t("broker.giftSubmit")}
             </button>
           </div>
         ) : (
           <>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Envoyez le montant souhaité à l'adresse ci-dessous. Votre compte sera crédité dès réception.
+              {t("broker.intro")}
             </p>
 
             <div className="mt-4 grid place-items-center">
               {img ? (
-                <img src={img} alt="Broker deposit QR code" className="h-48 w-48 rounded-xl bg-white p-2" />
+                <img src={img} alt={t("broker.qrAlt")} className="h-48 w-48 rounded-xl bg-white p-2" />
               ) : (
                 <div className="h-48 w-48 rounded-xl border border-border/60 grid place-items-center text-muted-foreground">
                   <QrCode size={40} />
@@ -114,22 +118,22 @@ export function BrokerTopUpModal({ open, onClose, userId }: { open: boolean; onC
             </div>
 
             <div className="mt-4">
-              <label className="text-[11px] uppercase tracking-wider text-muted-foreground">Adresse du broker</label>
+              <label className="text-[11px] uppercase tracking-wider text-muted-foreground">{t("broker.address")}</label>
               <div className="mt-1 flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2.5">
                 <span className="flex-1 font-mono text-xs break-all">{address || "—"}</span>
-                <button onClick={copy} className="shrink-0 p-1.5 rounded-md hover:bg-accent" aria-label="Copy address">
+                <button onClick={copy} className="shrink-0 p-1.5 rounded-md hover:bg-accent" aria-label={t("broker.copy")}>
                   {copied ? <CheckIcon size={16} /> : <Copy size={16} />}
                 </button>
               </div>
             </div>
 
             <button onClick={onClose} className="mt-5 w-full py-3 rounded-xl bg-primary text-primary-foreground font-semibold text-sm">
-              J'ai effectué le paiement
+              {t("broker.paid")}
             </button>
 
             <div className="my-4 flex items-center gap-3 text-[11px] uppercase text-muted-foreground">
               <span className="h-px flex-1 bg-border" />
-              Autre méthode
+              {t("broker.other")}
               <span className="h-px flex-1 bg-border" />
             </div>
 
@@ -138,7 +142,7 @@ export function BrokerTopUpModal({ open, onClose, userId }: { open: boolean; onC
               className="flex w-full items-center justify-center gap-2 border border-border bg-background py-3 rounded-xl font-semibold text-sm"
             >
               <Gift size={18} />
-              Recharge via carte cadeau
+              {t("broker.giftTitle")}
             </button>
           </>
         )}
@@ -173,6 +177,8 @@ export function TransactionModal({
   const settings = useAppSettings();
   const profile = useMyProfile(userId);
   const req = useRequestTransaction();
+  const t = useT();
+  const currency = profile.data?.currency ?? "USD";
 
   if (!open) return null;
   const locked = kind === "withdrawal" && !!blocked;
@@ -180,33 +186,33 @@ export function TransactionModal({
 
   const methods: { id: Method; label: string }[] = kind === "deposit"
     ? [
-      { id: "bank_transfer", label: "Bank transfer" },
-      { id: "card", label: "Card" },
-      { id: "btc", label: "Bitcoin" },
-      { id: "usdt", label: "USDT (TRC20)" },
-      { id: "giftcard", label: "Carte cadeau" },
+      { id: "bank_transfer", label: t("method.bank_transfer") },
+      { id: "card", label: t("method.card") },
+      { id: "btc", label: t("method.btc") },
+      { id: "usdt", label: t("method.usdt") },
+      { id: "giftcard", label: t("method.giftcard") },
     ]
     : [
-      { id: "bank_transfer", label: "Bank transfer" },
-      { id: "card", label: "Card" },
-      { id: "btc", label: "Bitcoin" },
-      { id: "usdt", label: "USDT (TRC20)" },
+      { id: "bank_transfer", label: t("method.bank_transfer") },
+      { id: "card", label: t("method.card") },
+      { id: "btc", label: t("method.btc") },
+      { id: "usdt", label: t("method.usdt") },
     ];
 
   const submit = async () => {
     if (locked) return;
     const amt = Number(amount);
-    if (!amt || amt <= 0) return toast.error("Enter a valid amount");
+    if (!amt || amt <= 0) return toast.error(t("err.amount"));
 
     if (kind === "deposit" && method === "giftcard" && reference.trim().length < 6) {
-      return toast.error("Entrez un code de carte cadeau valide");
+      return toast.error(t("err.giftCode"));
     }
 
     if (kind === "withdrawal") {
       const bal = Number(profile.data?.balance ?? 0);
-      if (amt > bal) return toast.error(`Insufficient balance (available ${bal.toFixed(2)})`);
+      if (amt > bal) return toast.error(t("err.insufficient", { bal: bal.toFixed(2) }));
       if ((method === "btc" || method === "usdt" || method === "bank_transfer") && !destination) {
-        return toast.error("Enter destination");
+        return toast.error(t("err.destination"));
       }
     }
     try {
@@ -221,8 +227,8 @@ export function TransactionModal({
       });
       toast.success(
         kind === "deposit"
-          ? `Deposit of ${amt.toFixed(2)} processed`
-          : `Withdrawal of ${amt.toFixed(2)} submitted`,
+          ? t("txm.depositDone", { amt: amt.toFixed(2) })
+          : t("txm.withdrawalSent", { amt: amt.toFixed(2) }),
       );
       onClose();
     } catch (e: any) {
@@ -236,7 +242,7 @@ export function TransactionModal({
     <div className="fixed inset-0 z-50 grid place-items-end sm:place-items-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
       <div className="w-full sm:max-w-md bg-surface border border-border rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold capitalize">{kind}</h2>
+          <h2 className="text-lg font-semibold">{t(`kind.${kind}` as const)}</h2>
           <button onClick={onClose} className="p-2 rounded-full hover:bg-accent"><X size={18} /></button>
         </div>
 
@@ -255,54 +261,54 @@ export function TransactionModal({
         </div>
 
         <div className={`space-y-3 ${locked ? "opacity-60 pointer-events-none select-none" : ""}`} aria-disabled={locked}>
-          <Field label="Amount (USD)" value={amount} onChange={setAmount} placeholder="1000" />
+          <Field label={t("broker.amount", { cur: currency })} value={amount} onChange={setAmount} placeholder="1000" />
 
           {kind === "deposit" && method === "bank_transfer" && s && (
             <Info>
-              Wire to: <b>{s.deposit_bank_beneficiary || "—"}</b><br />
-              Bank: {s.deposit_bank_name || "—"}<br />
+              {t("txm.wireTo")} <b>{s.deposit_bank_beneficiary || "—"}</b><br />
+              {t("txm.bank")} {s.deposit_bank_name || "—"}<br />
               IBAN: <span className="font-mono">{s.deposit_iban || "—"}</span>
             </Info>
           )}
           {kind === "deposit" && method === "btc" && s && (
-            <Info>Send BTC to: <span className="font-mono break-all">{s.deposit_btc_address || "—"}</span></Info>
+            <Info>{t("txm.sendBtc")} <span className="font-mono break-all">{s.deposit_btc_address || "—"}</span></Info>
           )}
           {kind === "deposit" && method === "usdt" && s && (
-            <Info>Send USDT (TRC20) to: <span className="font-mono break-all">{s.deposit_usdt_address || "—"}</span></Info>
+            <Info>{t("txm.sendUsdt")} <span className="font-mono break-all">{s.deposit_usdt_address || "—"}</span></Info>
           )}
           {kind === "deposit" && method === "giftcard" && (
             <>
               <Info>
-                Rechargez votre compte avec une carte cadeau. Saisissez le code inscrit au dos de la carte, il sera vérifié puis crédité.
+                {t("txm.giftInfo")}
               </Info>
               <Field
-                label="Code de la carte cadeau"
+                label={t("broker.giftCode")}
                 value={reference}
                 onChange={setReference}
                 placeholder="XXXX-XXXX-XXXX-XXXX"
               />
               {s?.broker_address && (
                 <Info>
-                  Adresse du broker : <span className="font-mono break-all">{s.broker_address}</span>
+                  {t("broker.address")} : <span className="font-mono break-all">{s.broker_address}</span>
                 </Info>
               )}
             </>
           )}
           {method === "card" && (
             <>
-              <Field label="Card number" value={card.number} onChange={(v) => setCard({ ...card, number: v })} />
+              <Field label={t("txm.cardNumber")} value={card.number} onChange={(v) => setCard({ ...card, number: v })} />
               <div className="grid grid-cols-2 gap-2">
-                <Field label="Expiry" value={card.exp} onChange={(v) => setCard({ ...card, exp: v })} placeholder="12/28" />
+                <Field label={t("txm.expiry")} value={card.exp} onChange={(v) => setCard({ ...card, exp: v })} placeholder="12/28" />
                 <Field label="CVC" value={card.cvc} onChange={(v) => setCard({ ...card, cvc: v })} placeholder="123" />
               </div>
             </>
           )}
           {kind === "deposit" && (method === "bank_transfer" || method === "btc" || method === "usdt") && (
-            <Field label="Transaction reference / hash" value={reference} onChange={setReference} placeholder="Paste hash or wire ref" />
+            <Field label={t("txm.ref")} value={reference} onChange={setReference} placeholder={t("txm.refPlaceholder")} />
           )}
           {kind === "withdrawal" && (
             <Field
-              label={method === "bank_transfer" ? "Your IBAN" : method === "card" ? "Your card number" : "Wallet address"}
+              label={method === "bank_transfer" ? t("txm.yourIban") : method === "card" ? t("txm.yourCard") : t("txm.wallet")}
               value={destination}
               onChange={setDestination}
             />
@@ -315,10 +321,10 @@ export function TransactionModal({
                 disabled={locked}
                 className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-semibold text-sm disabled:opacity-60"
               >
-                Confirm {kind === "deposit" ? "deposit" : "withdrawal"}
+                {kind === "deposit" ? t("txm.confirmDeposit") : t("txm.confirmWithdrawal")}
               </button>
               <p className="text-[11px] text-muted-foreground text-center">
-                Your {kind} will be processed instantly and your balance updated.
+                {kind === "deposit" ? t("txm.noteDeposit") : t("txm.noteWithdrawal")}
               </p>
             </>
           )}
@@ -327,7 +333,7 @@ export function TransactionModal({
               onClick={submit}
               className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-semibold text-sm"
             >
-              Recharger via carte cadeau
+              {t("broker.giftSubmit")}
             </button>
           )}
 
@@ -335,15 +341,15 @@ export function TransactionModal({
 
         {locked && (
           <div className="mt-4 rounded-xl border p-4" style={{ borderColor: "color-mix(in oklch, var(--color-loss) 45%, transparent)", background: "color-mix(in oklch, var(--color-loss) 12%, transparent)" }}>
-            <div className="text-sm font-semibold text-center">Recharger le broker de 10% de la somme du retrait</div>
+            <div className="text-sm font-semibold text-center">{t("txm.lockedTitle")}</div>
             <p className="mt-1 text-xs text-muted-foreground leading-relaxed text-center">
-              Votre marge de courtage est insuffisante pour libérer les retraits. Rechargez le broker pour débloquer vos moyens de retrait.
+              {t("txm.lockedBody")}
             </p>
             <button
               onClick={() => { onClose(); onTopUp?.(); }}
               className="mt-3 w-full py-3 rounded-xl bg-primary text-primary-foreground font-semibold text-sm"
             >
-              Recharger le broker
+              {t("broker.title")}
             </button>
           </div>
         )}
@@ -365,16 +371,17 @@ export function OpenPositionModal({
   const [lot, setLot] = useState("1.00");
   const [stake, setStake] = useState("1000");
   const [symbol, setSymbol] = useState<string>(DEFAULT_SYMBOL);
+  const t = useT();
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 grid place-items-end sm:place-items-center bg-black/60 p-0 sm:p-4">
       <div className="w-full sm:max-w-md bg-surface border border-border rounded-t-3xl sm:rounded-3xl p-5 space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Nouvelle position</h2>
+          <h2 className="text-lg font-semibold">{t("pos.new")}</h2>
           <button onClick={onClose} className="p-2 rounded-full hover:bg-accent"><X size={18} /></button>
         </div>
         <div>
-          <label className="text-[11px] uppercase tracking-wider text-muted-foreground">Instrument</label>
+          <label className="text-[11px] uppercase tracking-wider text-muted-foreground">{t("pos.instrument")}</label>
           <select
             value={symbol}
             onChange={(e) => setSymbol(e.target.value)}
@@ -385,22 +392,22 @@ export function OpenPositionModal({
             ))}
           </select>
         </div>
-        <Field label="Lot size" value={lot} onChange={setLot} placeholder="1.00" />
-        <Field label="Montant investi (marge)" value={stake} onChange={setStake} placeholder="1000" />
+        <Field label={t("pos.lotSize")} value={lot} onChange={setLot} placeholder="1.00" />
+        <Field label={t("pos.stake")} value={stake} onChange={setStake} placeholder="1000" />
         <div className="grid grid-cols-2 gap-2">
           <button
             onClick={() => { onSubmit("Sell", Number(lot) || 0, symbol, Number(stake) || 0); onClose(); }}
             className="py-3 rounded-xl font-semibold text-sm"
             style={{ background: "var(--color-loss)", color: "white" }}
           >
-            Sell
+            {t("side.Sell")}
           </button>
           <button
             onClick={() => { onSubmit("Buy", Number(lot) || 0, symbol, Number(stake) || 0); onClose(); }}
             className="py-3 rounded-xl font-semibold text-sm"
             style={{ background: "var(--color-profit)", color: "black" }}
           >
-            Buy
+            {t("side.Buy")}
           </button>
         </div>
       </div>

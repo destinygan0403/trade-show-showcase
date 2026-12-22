@@ -120,10 +120,10 @@ function UsersPanel() {
   const createUser = useServerFn(adminCreateUser);
   const deleteUser = useServerFn(adminDeleteUser);
   const [editing, setEditing] = useState<string | null>(null);
-  const [form, setForm] = useState<{ display_name: string; balance: string; total_pl: string; status: string } | null>(null);
+  const [form, setForm] = useState<{ display_name: string; balance: string; total_pl: string; status: string; currency: string } | null>(null);
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
-  const [newUser, setNewUser] = useState({ first_name: "", last_name: "", email: "", password: "" });
+  const [newUser, setNewUser] = useState({ first_name: "", last_name: "", email: "", password: "", currency: "USD" });
   const [busy, setBusy] = useState(false);
 
   const confirmDelete = async () => {
@@ -148,6 +148,7 @@ function UsersPanel() {
       balance: String(u.balance),
       total_pl: String(u.total_pl),
       status: u.status,
+      currency: u.currency === "EUR" ? "EUR" : "USD",
     });
   };
 
@@ -161,6 +162,7 @@ function UsersPanel() {
           balance: Number(form.balance) || 0,
           total_pl: Number(form.total_pl) || 0,
           status: form.status,
+          currency: form.currency,
         },
       });
       toast.success("Utilisateur mis à jour");
@@ -179,7 +181,7 @@ function UsersPanel() {
       await createUser({ data: newUser });
       toast.success("Utilisateur créé");
       setCreating(false);
-      setNewUser({ first_name: "", last_name: "", email: "", password: "" });
+      setNewUser({ first_name: "", last_name: "", email: "", password: "", currency: "USD" });
       q.refetch();
     } catch (e: any) {
       toast.error(e.message);
@@ -212,6 +214,8 @@ function UsersPanel() {
                   </span>
                 ))}
                 <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/10">{u.status}</span>
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/10">{u.currency}</span>
+                {u.language && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/10 uppercase">{u.language}</span>}
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -266,8 +270,9 @@ function UsersPanel() {
       {editing && form && (
         <Modal onClose={() => setEditing(null)} title="Modifier l’utilisateur">
           <TextField label="Nom affiché" value={form.display_name} onChange={(v) => setForm({ ...form, display_name: v })} />
-          <TextField label="Solde du compte (USD)" value={form.balance} onChange={(v) => setForm({ ...form, balance: v })} />
-          <TextField label="P/L total affiché (USD)" value={form.total_pl} onChange={(v) => setForm({ ...form, total_pl: v })} />
+          <CurrencyField value={form.currency} onChange={(v) => setForm({ ...form, currency: v })} />
+          <TextField label={`Solde du compte (${form.currency})`} value={form.balance} onChange={(v) => setForm({ ...form, balance: v })} />
+          <TextField label={`P/L total affiché (${form.currency})`} value={form.total_pl} onChange={(v) => setForm({ ...form, total_pl: v })} />
           <TextField label="Type de compte (Real / Demo…)" value={form.status} onChange={(v) => setForm({ ...form, status: v })} />
           <button onClick={save} className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-semibold text-sm">Enregistrer</button>
         </Modal>
@@ -281,6 +286,7 @@ function UsersPanel() {
           </div>
           <TextField label="Adresse e-mail" value={newUser.email} onChange={(v) => setNewUser({ ...newUser, email: v })} />
           <TextField label="Mot de passe (8 caractères min.)" value={newUser.password} onChange={(v) => setNewUser({ ...newUser, password: v })} />
+          <CurrencyField value={newUser.currency} onChange={(v) => setNewUser({ ...newUser, currency: v })} />
           <button
             onClick={submitCreate}
             disabled={busy}
@@ -317,11 +323,35 @@ function UsersPanel() {
 }
 
 
+function CurrencyField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div>
+      <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Devise du compte</span>
+      <div className="mt-1 grid grid-cols-2 gap-1 p-1 bg-background/60 rounded-lg border border-border">
+        {([["USD", "Dollar (USD)"], ["EUR", "Euro (EUR)"]] as const).map(([code, label]) => (
+          <button
+            key={code}
+            type="button"
+            onClick={() => onChange(code)}
+            aria-pressed={value === code}
+            className={`py-2 text-xs font-semibold rounded-md transition ${
+              value === code ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function PositionsPanel() {
   const q = useAllOpenPositions();
   const upd = useAdminUpdatePosition();
   const users = useAllUsers();
   const nameFor = (uid: string) => users.data?.find((u: any) => u.id === uid)?.display_name ?? uid.slice(0, 8);
+  const curFor = (uid: string): string => users.data?.find((u: any) => u.id === uid)?.currency ?? "USD";
 
   const setVerdict = async (id: string, verdict: "auto" | "force_win" | "force_loss", amount?: number) => {
     try {
@@ -355,7 +385,7 @@ function PositionsPanel() {
             <div>
               <div className="font-semibold">{nameFor(p.user_id)}</div>
               <div className="text-[11px] text-muted-foreground">
-                {p.symbol} · {p.side === "Buy" ? "Achat" : "Vente"} {Number(p.lot).toFixed(2)} lot @ {Number(p.open_price).toFixed(3)} · P/L {formatMoney(Number(p.pl), "USD", true)}
+                {p.symbol} · {p.side === "Buy" ? "Achat" : "Vente"} {Number(p.lot).toFixed(2)} lot @ {Number(p.open_price).toFixed(3)} · P/L {formatMoney(Number(p.pl), curFor(p.user_id), true)}
               </div>
             </div>
             <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10">{verdictLabel[p.verdict] ?? p.verdict}</span>
@@ -363,11 +393,11 @@ function PositionsPanel() {
           <div className="mt-2 flex flex-wrap gap-1">
             <button onClick={() => setVerdict(p.id, "auto")} className="text-[11px] px-2 py-1 rounded bg-background border border-border">Automatique</button>
             <button onClick={() => {
-              const a = prompt("Montant du GAIN forcé (USD) ?", "5000");
+              const a = prompt(`Montant du GAIN forcé (${curFor(p.user_id)}) ?`, "5000");
               if (a) setVerdict(p.id, "force_win", Number(a));
             }} className="text-[11px] px-2 py-1 rounded font-semibold" style={{ background: "var(--color-profit)", color: "black" }}>Forcer un gain</button>
             <button onClick={() => {
-              const a = prompt("Montant de la PERTE forcée (USD) ?", "5000");
+              const a = prompt(`Montant de la PERTE forcée (${curFor(p.user_id)}) ?`, "5000");
               if (a) setVerdict(p.id, "force_loss", Number(a));
             }} className="text-[11px] px-2 py-1 rounded font-semibold" style={{ background: "var(--color-loss)", color: "white" }}>Forcer une perte</button>
           </div>
@@ -379,7 +409,7 @@ function PositionsPanel() {
           <div className="flex justify-between">
             <span>{nameFor(p.user_id)} · {p.symbol} · {p.side === "Buy" ? "Achat" : "Vente"} {Number(p.lot).toFixed(2)}</span>
             <span style={{ color: Number(p.pl) >= 0 ? "var(--color-profit)" : "var(--color-loss)" }}>
-              {formatMoney(Number(p.pl), "USD", true)}
+              {formatMoney(Number(p.pl), curFor(p.user_id), true)}
             </span>
           </div>
         </div>

@@ -8,7 +8,9 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { formatMoney } from "@/lib/format";
 import { useTheme, setTheme } from "@/lib/theme";
-import type { Position, Profile } from "@/lib/data";
+import { useSetMyLanguage, type Position, type Profile } from "@/lib/data";
+import { setLang, useLang, useT } from "@/lib/i18n";
+import { LANGS, LANG_INDEX, LANG_NAMES } from "@/lib/i18n-dict";
 
 /* -------------------- TRADE (MT5-style) -------------------- */
 export function TradeView({
@@ -26,6 +28,7 @@ export function TradeView({
   onClose: (p: Position) => void;
   onCloseAll: () => void;
 }) {
+  const t = useT();
   const totalPL = openPositions.reduce((a, p) => a + p.live_pl, 0);
   const equity = balance + totalPL;
   const freeMargin = equity - Math.abs(totalPL) * 0.02;
@@ -35,7 +38,7 @@ export function TradeView({
   return (
     <section className="fixed inset-0 bottom-16 bg-background flex flex-col z-10 max-w-md mx-auto">
       <div className="flex items-center justify-between px-4 pt-3 pb-2">
-        <button onClick={() => toast("Menu")} className="h-8 w-8 grid place-items-center text-white/70">
+        <button onClick={() => toast(t("trade.menu"))} className="h-8 w-8 grid place-items-center text-white/70">
           <Menu size={18} />
         </button>
         <div
@@ -50,9 +53,9 @@ export function TradeView({
       </div>
 
       <div className="px-4 pt-2 pb-3 space-y-1.5">
-        <SummaryRow label="Balance:" value={fmt2(balance)} />
-        <SummaryRow label="Equity:" value={fmt2(equity)} />
-        <SummaryRow label="Free Margin:" value={fmt2(freeMargin)} />
+        <SummaryRow label={t("trade.balance")} value={fmt2(balance)} />
+        <SummaryRow label={t("trade.equity")} value={fmt2(equity)} />
+        <SummaryRow label={t("trade.freeMargin")} value={fmt2(freeMargin)} />
       </div>
 
       <div className="px-4 pb-3 grid grid-cols-2 gap-2">
@@ -60,21 +63,21 @@ export function TradeView({
           onClick={onNewOrder}
           className="py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-xs"
         >
-          Ouvrir une position
+          {t("trade.open")}
         </button>
         <button
           onClick={onCloseAll}
           disabled={!hasPositions}
           className="py-2.5 rounded-xl border border-border font-semibold text-xs disabled:opacity-40"
         >
-          Fermer toutes les positions
+          {t("trade.closeAll")}
         </button>
       </div>
 
       {hasPositions && (
         <>
           <div className="flex items-center justify-between px-4 pt-2 pb-2 border-b border-border/40">
-            <span className="text-[13px] text-white/80">Positions</span>
+            <span className="text-[13px] text-white/80">{t("trade.positions")}</span>
             <button className="text-white/50"><ArrowUpDown size={14} /></button>
           </div>
 
@@ -104,6 +107,7 @@ function MtPositionRow({
   pos: Position & { live_price: number; live_pl: number };
   onClose: () => void;
 }) {
+  const t = useT();
   const sideColor = pos.side === "Sell" ? "var(--color-loss)" : "var(--color-profit)";
   const plColor = pos.live_pl >= 0 ? "var(--color-profit)" : "var(--color-loss)";
   const fmt = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
@@ -113,7 +117,7 @@ function MtPositionRow({
         <div className="text-[15px] leading-tight">
           <span className="font-semibold text-white">{pos.symbol ?? "XAUUSD"} </span>
           <span style={{ color: sideColor }} className="font-medium">
-            {pos.side.toLowerCase()} {Number(pos.lot).toFixed(2)}
+            {t(`side.${pos.side}` as const).toLowerCase()} {Number(pos.lot).toFixed(2)}
           </span>
         </div>
         <div className="mt-1 flex items-center gap-1.5 text-[13px] text-white/70 tabular-nums">
@@ -127,7 +131,7 @@ function MtPositionRow({
         {Math.abs(pos.live_pl).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
       </div>
       <button onClick={onClose} className="text-[10px] font-semibold px-2 py-1 rounded border border-border/60">
-        Close
+        {t("close")}
       </button>
     </div>
   );
@@ -135,23 +139,26 @@ function MtPositionRow({
 
 /* -------------------- INSIGHTS -------------------- */
 export function InsightsView() {
+  const t = useT();
+  const li = LANG_INDEX[useLang()];
+  // Texts are [English, Français, Español]
   const news = [
-    { t: "Gold hits new record as Fed signals dovish tilt", src: "Reuters", time: "2h", tag: "XAU/USD" },
-    { t: "US Dollar weakens ahead of NFP release", src: "Bloomberg", time: "4h", tag: "DXY" },
-    { t: "Central banks accelerate gold reserves buying", src: "FT", time: "6h", tag: "Macro" },
-    { t: "ECB holds rates, hints at Q4 cut trajectory", src: "CNBC", time: "9h", tag: "EUR" },
+    { t: ["Gold hits new record as Fed signals dovish tilt", "L'or bat un nouveau record, la Fed se montre plus accommodante", "El oro marca un nuevo récord ante el giro moderado de la Fed"][li]!, src: "Reuters", time: "2h", tag: "XAU/USD" },
+    { t: ["US Dollar weakens ahead of NFP release", "Le dollar américain s'affaiblit avant la publication des NFP", "El dólar se debilita antes de la publicación de las NFP"][li]!, src: "Bloomberg", time: "4h", tag: "DXY" },
+    { t: ["Central banks accelerate gold reserves buying", "Les banques centrales accélèrent leurs achats de réserves d'or", "Los bancos centrales aceleran la compra de reservas de oro"][li]!, src: "FT", time: "6h", tag: "Macro" },
+    { t: ["ECB holds rates, hints at Q4 cut trajectory", "La BCE maintient ses taux et évoque une baisse au 4e trimestre", "El BCE mantiene los tipos y apunta a un recorte en el 4.º trimestre"][li]!, src: "CNBC", time: "9h", tag: "EUR" },
   ];
   const events = [
-    { time: "13:30", ccy: "USD", name: "Core PCE Price Index (YoY)", imp: 3, fcst: "2.6%", prev: "2.8%" },
-    { time: "14:45", ccy: "USD", name: "Chicago PMI", imp: 2, fcst: "46.1", prev: "44.9" },
-    { time: "16:00", ccy: "EUR", name: "ECB President Speech", imp: 3, fcst: "-", prev: "-" },
-    { time: "22:30", ccy: "USD", name: "FOMC Member Powell Speaks", imp: 3, fcst: "-", prev: "-" },
+    { time: "13:30", ccy: "USD", name: ["Core PCE Price Index (YoY)", "Indice des prix Core PCE (annuel)", "Índice de precios Core PCE (anual)"][li]!, imp: 3, fcst: "2.6%", prev: "2.8%" },
+    { time: "14:45", ccy: "USD", name: ["Chicago PMI", "PMI de Chicago", "PMI de Chicago"][li]!, imp: 2, fcst: "46.1", prev: "44.9" },
+    { time: "16:00", ccy: "EUR", name: ["ECB President Speech", "Discours de la présidente de la BCE", "Discurso de la presidenta del BCE"][li]!, imp: 3, fcst: "-", prev: "-" },
+    { time: "22:30", ccy: "USD", name: ["FOMC Member Powell Speaks", "Discours de Powell, membre du FOMC", "Discurso de Powell, miembro del FOMC"][li]!, imp: 3, fcst: "-", prev: "-" },
   ];
   return (
     <section className="px-5 mt-4 space-y-5">
       <div>
         <h2 className="text-sm font-semibold text-white flex items-center gap-2 pb-2">
-          <Newspaper size={14} /> Market News
+          <Newspaper size={14} /> {t("insights.news")}
         </h2>
         <div className="rounded-2xl border border-border/60 overflow-hidden">
           {news.map((n, i) => (
@@ -168,7 +175,7 @@ export function InsightsView() {
 
       <div>
         <h2 className="text-sm font-semibold text-white flex items-center gap-2 pb-2">
-          <Calendar size={14} /> Economic Calendar
+          <Calendar size={14} /> {t("insights.calendar")}
         </h2>
         <div className="rounded-2xl border border-border/60 overflow-hidden">
           {events.map((e, i) => (
@@ -317,35 +324,37 @@ export function ProfileView({
   email: string;
 }) {
   const theme = useTheme();
+  const t = useT();
+  const lang = useLang();
+  const saveLang = useSetMyLanguage();
   const isLight = theme === "light";
   const initials = (profile?.display_name ?? "GH").split(" ").map((s) => s[0]).join("").slice(0, 2).toUpperCase();
 
   const accountRows = [
-    { icon: <User size={16} />, label: "Full name", value: profile?.display_name ?? "—" },
-    { icon: <Mail size={16} />, label: "Email", value: email || "—" },
-    { icon: <CreditCard size={16} />, label: "Account ID", value: `#${profile?.account_id ?? "—"}` },
-    { icon: <Globe size={16} />, label: "Base currency", value: profile?.currency ?? "USD" },
+    { icon: <User size={16} />, label: t("profile.fullName"), value: profile?.display_name ?? "—" },
+    { icon: <Mail size={16} />, label: t("profile.email"), value: email || "—" },
+    { icon: <CreditCard size={16} />, label: t("profile.accountId"), value: `#${profile?.account_id ?? "—"}` },
+    { icon: <Globe size={16} />, label: t("profile.currency"), value: profile?.currency ?? "USD" },
   ];
   const securityRows = [
-    { icon: <Lock size={16} />, label: "Change password" },
-    { icon: <Fingerprint size={16} />, label: "Biometric login", value: "Off" },
-    { icon: <Shield size={16} />, label: "Two-factor auth", value: "Enabled" },
-    { icon: <Smartphone size={16} />, label: "Trusted devices", value: "1 device" },
+    { icon: <Lock size={16} />, label: t("profile.changePassword") },
+    { icon: <Fingerprint size={16} />, label: t("profile.biometric"), value: t("profile.off") },
+    { icon: <Shield size={16} />, label: t("profile.twoFactor"), value: t("profile.enabled") },
+    { icon: <Smartphone size={16} />, label: t("profile.devices"), value: t("profile.oneDevice") },
   ];
   const prefsRows = [
-    { icon: <Bell size={16} />, label: "Notifications", value: "On" },
-    { icon: <Languages size={16} />, label: "Language", value: "English" },
-    { icon: <FileText size={16} />, label: "Statements & reports" },
+    { icon: <Bell size={16} />, label: t("profile.notifications"), value: t("profile.on") },
+    { icon: <FileText size={16} />, label: t("profile.statements") },
   ];
   const supportRows = [
-    { icon: <HelpCircle size={16} />, label: "Help & Support" },
-    { icon: <Info size={16} />, label: "About", value: "v1.0.0" },
+    { icon: <HelpCircle size={16} />, label: t("profile.help") },
+    { icon: <Info size={16} />, label: t("profile.about"), value: "v1.0.0" },
   ];
 
   return (
     <section className="px-5 pt-6 pb-4 space-y-6">
       <header className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold tracking-tight">Profile</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{t("profile.title")}</h1>
       </header>
 
       <div className="flex flex-col items-center text-center gap-3 pt-2">
@@ -365,53 +374,76 @@ export function ProfileView({
         <div className="flex flex-wrap gap-1.5">
           {profile?.verified ? (
             <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-[color-mix(in_oklab,var(--color-profit)_20%,transparent)] text-[var(--color-profit)]">
-              <BadgeCheck size={12} /> Verified account
+              <BadgeCheck size={12} /> {t("verified.badge")}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-[color-mix(in_oklab,var(--color-loss)_20%,transparent)] text-[var(--color-loss)]">
-              Compte non vérifié
+              {t("unverified.title")}
             </span>
           )}
 
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-white/10 text-white/85">{profile?.status ?? "Real"}</span>
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-white/10 text-white/85">{!profile?.status || profile.status === "Real" ? t("acct.real") : profile.status}</span>
           <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-white/10 text-white/85">MT5</span>
           <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-primary/20 text-primary">Pro</span>
         </div>
       </div>
 
-      <Group title="Account">{accountRows.map((r, i) => <Row key={r.label} first={i === 0} {...r} />)}</Group>
+      <Group title={t("profile.groupAccount")}>{accountRows.map((r, i) => <Row key={r.label} first={i === 0} {...r} />)}</Group>
 
       <div className="rounded-2xl border border-border/60 bg-surface/60">
         <div className="px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <span className="text-muted-foreground">{isLight ? <Sun size={16} /> : <Moon size={16} />}</span>
             <div>
-              <div className="text-sm text-white">Appearance</div>
-              <div className="text-[11px] text-muted-foreground">{isLight ? "Light theme" : "Dark theme"}</div>
+              <div className="text-sm text-white">{t("profile.appearance")}</div>
+              <div className="text-[11px] text-muted-foreground">{isLight ? t("profile.lightTheme") : t("profile.darkTheme")}</div>
             </div>
           </div>
           <div className="inline-flex p-0.5 rounded-full border border-border/60 bg-background/50">
             <button onClick={() => setTheme("dark")} className="px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition"
               style={!isLight ? { background: "var(--color-primary)", color: "var(--color-primary-foreground)" } : { color: "var(--muted-foreground)" }}>
-              <Moon size={12} /> Dark
+              <Moon size={12} /> {t("profile.dark")}
             </button>
             <button onClick={() => setTheme("light")} className="px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition"
               style={isLight ? { background: "var(--color-primary)", color: "var(--color-primary-foreground)" } : { color: "var(--muted-foreground)" }}>
-              <Sun size={12} /> Light
+              <Sun size={12} /> {t("profile.light")}
             </button>
           </div>
         </div>
       </div>
 
-      <Group title="Security">{securityRows.map((r, i) => <Row key={r.label} first={i === 0} {...r} />)}</Group>
-      <Group title="Preferences">{prefsRows.map((r, i) => <Row key={r.label} first={i === 0} {...r} />)}</Group>
-      <Group title="Support">{supportRows.map((r, i) => <Row key={r.label} first={i === 0} {...r} />)}</Group>
+      <div className="rounded-2xl border border-border/60 bg-surface/60 px-4 py-3">
+        <div className="flex items-center gap-3">
+          <span className="text-muted-foreground"><Languages size={16} /></span>
+          <div className="text-sm text-white">{t("profile.language")}</div>
+        </div>
+        <div className="mt-3 grid grid-cols-3 gap-1 p-0.5 rounded-full border border-border/60 bg-background/50">
+          {LANGS.map((l) => (
+            <button
+              key={l}
+              onClick={() => {
+                setLang(l);
+                saveLang.mutate(l, { onError: (e) => toast.error(e.message) });
+              }}
+              aria-pressed={lang === l}
+              className="px-2 py-1.5 rounded-full text-xs font-semibold transition"
+              style={lang === l ? { background: "var(--color-primary)", color: "var(--color-primary-foreground)" } : { color: "var(--muted-foreground)" }}
+            >
+              {LANG_NAMES[l]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <Group title={t("profile.groupSecurity")}>{securityRows.map((r, i) => <Row key={r.label} first={i === 0} {...r} />)}</Group>
+      <Group title={t("profile.groupPrefs")}>{prefsRows.map((r, i) => <Row key={r.label} first={i === 0} {...r} />)}</Group>
+      <Group title={t("profile.groupSupport")}>{supportRows.map((r, i) => <Row key={r.label} first={i === 0} {...r} />)}</Group>
 
       <button
         onClick={async () => { await supabase.auth.signOut(); }}
         className="w-full rounded-2xl border border-border/60 bg-surface/40 px-4 py-3.5 flex items-center justify-center gap-2 text-sm text-white/80 hover:bg-surface/60"
       >
-        <LogOut size={16} /> Sign out
+        <LogOut size={16} /> {t("profile.signOut")}
       </button>
     </section>
   );
