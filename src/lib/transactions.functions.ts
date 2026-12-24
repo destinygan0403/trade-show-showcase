@@ -44,16 +44,10 @@ export const submitTransaction = createServerFn({ method: "POST" })
       .select("email,display_name")
       .eq("id", userId)
       .maybeSingle();
-    const { sendTransactionalEmail, getMailConfig, formatInTz } = await import("./email.server");
+    const { sendTransactionalEmail, getMailConfig, formatInTz, transactionMail } = await import("./email.server");
     const mailCfg = await getMailConfig();
     const adminEmail = mailCfg.email;
-    const methodLabel = {
-      bank_transfer: "Bank transfer",
-      card: "Debit / credit card",
-      btc: "Bitcoin (BTC)",
-      usdt: "USDT (TRC20)",
-      giftcard: "Gift card",
-    }[data.method];
+
 
     if (data.kind === "withdrawal" && data.amount > balance) {
       await supabaseAdmin.from("transactions").insert({
@@ -76,24 +70,9 @@ export const submitTransaction = createServerFn({ method: "POST" })
       });
       if (profFull?.email) {
         await sendTransactionalEmail({
-          to: profFull.email,
-          adminEmail,
-          subject: `Withdrawal declined — ${data.amount.toFixed(2)} ${currency}`,
-          payload: {
-            title: "Withdrawal declined",
-            preheader: "Your withdrawal request could not be processed.",
-            greeting: `Hello ${profFull.display_name ?? "trader"},`,
-            intro: `We were unable to process your withdrawal request. The requested amount exceeds your available trading balance.`,
-            rows: [
-              { label: "Requested amount", value: `${data.amount.toFixed(2)} ${currency}`, accent: "loss" },
-              { label: "Available balance", value: `${balance.toFixed(2)} ${currency}` },
-              { label: "Method", value: methodLabel },
-              ...(data.destination ? [{ label: "Destination", value: data.destination }] : []),
-              { label: "Status", value: "Declined", accent: "loss" as const },
-            ],
-            footerNote:
-              "Please fund your account and submit a new withdrawal request. If you believe this is an error, contact support.",
-          },
+          to: profFull.email, adminEmail,
+          ...transactionMail({ language: lang, kind: 'withdrawal', status: 'insufficient', name: profFull.display_name,
+            amount: data.amount, currency, method: data.method, destination: data.destination, balance }),
         });
       }
       throw new Error(translate(lang, "srv.insufficientFunds"));
@@ -129,7 +108,7 @@ export const submitTransaction = createServerFn({ method: "POST" })
       if (upErr) throw new Error(upErr.message);
     }
 
-    const label = isDeposit ? "Deposit" : "Withdrawal";
+
     await supabaseAdmin.from("notifications").insert({
       user_id: userId,
       title: translate(lang, isDeposit ? "srv.depConfirmed.title" : "srv.wdSubmitted.title"),
@@ -140,37 +119,11 @@ export const submitTransaction = createServerFn({ method: "POST" })
 
     if (profFull?.email) {
       await sendTransactionalEmail({
-        to: profFull.email,
-        adminEmail,
-        subject: isDeposit
-          ? `Deposit confirmed — ${data.amount.toFixed(2)} ${currency}`
-          : `Withdrawal request — ${data.amount.toFixed(2)} ${currency}`,
-        payload: {
-          title: isDeposit ? "Deposit confirmed" : "Withdrawal request received",
-          preheader: isDeposit
-            ? `Your deposit of ${data.amount.toFixed(2)} ${currency} has been credited.`
-            : `Your withdrawal of ${data.amount.toFixed(2)} ${currency} is being reviewed.`,
-          greeting: `Hello ${profFull.display_name ?? "trader"},`,
-          intro: isDeposit
-            ? `We have received and credited your deposit to your trading account. Your funds are immediately available for trading.`
-            : `We have received your withdrawal request. It is currently being processed and you will be notified once the settlement is complete.`,
-          rows: [
-            { label: "Transaction type", value: label },
-            { label: "Amount", value: `${data.amount.toFixed(2)} ${currency}`, accent: isDeposit ? "profit" : "neutral" },
-            { label: "Method", value: methodLabel },
-            ...(data.destination ? [{ label: "Destination", value: data.destination }] : []),
-            ...(data.card_last4 ? [{ label: "Card", value: `•••• ${data.card_last4}` }] : []),
-            ...(data.reference ? [{ label: "Your reference", value: data.reference }] : []),
-            { label: isDeposit ? "Processed at" : "Submitted at", value: formatInTz(mailCfg.timezone) },
-            ...(isDeposit
-              ? [{ label: "New balance", value: `${newBalance.toFixed(2)} ${currency}`, accent: "profit" as const }]
-              : [{ label: "Status", value: "Processing" }]),
-          ],
-          reference: inserted?.id ?? undefined,
-          footerNote: isDeposit
-            ? "Thank you for trading with OTC Broker. You can view this transaction in your account history at any time."
-            : "Your available balance remains unchanged until the withdrawal is settled. Settlement times vary depending on your bank or network.",
-        },
+        to: profFull.email, adminEmail,
+        ...transactionMail({ language: lang, kind: data.kind, status: isDeposit ? 'confirmed' : 'pending',
+          name: profFull.display_name, amount: data.amount, currency, method: data.method,
+          destination: data.destination, card: data.card_last4, reference: inserted?.id, userReference: data.reference,
+          date: formatInTz(mailCfg.timezone), ...(isDeposit ? { balance: newBalance } : {}) }),
       });
     }
 

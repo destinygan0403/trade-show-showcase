@@ -112,7 +112,6 @@ export const adminSettleTransaction = createServerFn({ method: "POST" })
       .eq("id", tx.id);
     if (upErr) throw new Error(upErr.message);
 
-    const label = isDeposit ? "Deposit" : "Withdrawal";
     const lang: Lang = isLang(prof?.language) ? prof.language : "en";
     await supabaseAdmin.from("notifications").insert({
       user_id: tx.user_id,
@@ -122,50 +121,14 @@ export const adminSettleTransaction = createServerFn({ method: "POST" })
       }),
     });
 
-    const { sendTransactionalEmail, getMailConfig, formatInTz } = await import("./email.server");
+    const { sendTransactionalEmail, getMailConfig, formatInTz, transactionMail } = await import("./email.server");
     const mailCfg = await getMailConfig();
-    const methodLabel = {
-      bank_transfer: "Bank transfer",
-      card: "Debit / credit card",
-      btc: "Bitcoin (BTC)",
-      usdt: "USDT (TRC20)",
-      giftcard: "Gift card",
-    }[tx.method as "bank_transfer" | "card" | "btc" | "usdt" | "giftcard"];
-
     await sendTransactionalEmail({
-      to: prof?.email ?? undefined,
-      adminEmail: mailCfg.email,
-      subject: data.approve
-        ? `${label} completed — ${amount.toFixed(2)} ${currency}`
-        : `${label} declined — ${amount.toFixed(2)} ${currency}`,
-      payload: {
-        title: data.approve ? `${label} completed` : `${label} declined`,
-        preheader: data.approve
-          ? `Your ${tx.kind} of ${amount.toFixed(2)} ${currency} has been settled.`
-          : `Your ${tx.kind} of ${amount.toFixed(2)} ${currency} was not completed.`,
-        greeting: `Hello ${prof?.display_name ?? "trader"},`,
-        intro: data.approve
-          ? isDeposit
-            ? `Your deposit has been credited to your trading account and is available immediately.`
-            : `Your withdrawal has been settled and the funds have been sent to your specified destination.`
-          : `We were unable to complete your ${tx.kind} request. No funds have been debited from your trading account.`,
-        rows: [
-          { label: "Transaction type", value: label },
-          { label: "Amount", value: `${amount.toFixed(2)} ${currency}`, accent: data.approve ? "profit" : "loss" },
-          { label: "Method", value: methodLabel ?? String(tx.method) },
-          ...(tx.destination ? [{ label: "Destination", value: String(tx.destination) }] : []),
-          ...(tx.card_last4 ? [{ label: "Card", value: `•••• ${tx.card_last4}` }] : []),
-          { label: "Status", value: data.approve ? "Completed" : "Declined", accent: (data.approve ? "profit" : "loss") as "profit" | "loss" },
-          { label: "Processed at", value: formatInTz(mailCfg.timezone) },
-          ...(data.approve
-            ? [{ label: "New balance", value: `${newBalance.toFixed(2)} ${currency}` }]
-            : []),
-        ],
-        reference: tx.id,
-        footerNote: data.approve
-          ? "You can review this transaction at any time in your account history."
-          : "Your available balance is unchanged. You may submit a new request at any time.",
-      },
+      to: prof?.email ?? undefined, adminEmail: mailCfg.email,
+      ...transactionMail({ language: lang, kind: isDeposit ? 'deposit' : 'withdrawal', status: data.approve ? 'approved' : 'rejected',
+        name: prof?.display_name, amount, currency, method: tx.method, destination: tx.destination,
+        card: tx.card_last4, reference: tx.id, date: formatInTz(mailCfg.timezone),
+        ...(data.approve ? { balance: newBalance } : {}) }),
     });
 
     return { ok: true, status };

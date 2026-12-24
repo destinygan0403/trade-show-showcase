@@ -65,28 +65,13 @@ export const openPosition = createServerFn({ method: "POST" })
 
     const { data: prof } = await supabaseAdmin.from("profiles").select("email,display_name").eq("id", userId).maybeSingle();
     if (prof?.email) {
-      const { sendTransactionalEmail, getMailConfig, formatInTz } = await import("./email.server");
+      const { sendTransactionalEmail, getMailConfig, formatInTz, positionMail } = await import("./email.server");
       const cfg = await getMailConfig();
       await sendTransactionalEmail({
-        to: prof.email,
-        adminEmail: cfg.email,
-        subject: `Position opened — ${data.side} ${data.lot.toFixed(2)} lot ${data.symbol}`,
-        payload: {
-          title: "Position opened",
-          preheader: `Your ${data.side} order on ${data.symbol} has been executed.`,
-          greeting: `Hello ${prof.display_name ?? "trader"},`,
-          intro: `Your market order has been executed successfully on ${data.symbol}. The position is now open and its P/L will update in real time on your dashboard.`,
-          rows: [
-            { label: "Symbol", value: data.symbol },
-            { label: "Side", value: data.side, accent: data.side === "Buy" ? "profit" : "loss" },
-            { label: "Volume", value: `${data.lot.toFixed(2)} lot` },
-            { label: "Open price", value: data.open_price.toFixed(3) },
-            ...(data.stake > 0 ? [{ label: "Invested amount", value: data.stake.toFixed(2) }] : []),
-            { label: "Executed at", value: formatInTz(cfg.timezone, inserted?.opened_at ?? Date.now()) },
-          ],
-          reference: inserted?.id ?? undefined,
-          footerNote: "Keep an eye on this position from the dashboard. You can close it at any moment from the Open tab.",
-        },
+        to: prof.email, adminEmail: cfg.email,
+        ...positionMail({ language: lang, closed: false, name: prof.display_name, side: data.side,
+          symbol: data.symbol, lot: data.lot, openPrice: data.open_price, stake: data.stake,
+          date: formatInTz(cfg.timezone, inserted?.opened_at ?? Date.now()), reference: inserted?.id }),
       });
     }
 
@@ -174,7 +159,7 @@ export const closePosition = createServerFn({ method: "POST" })
     });
 
     if (prof?.email) {
-      const { sendTransactionalEmail, getMailConfig, formatInTz } = await import("./email.server");
+      const { sendTransactionalEmail, getMailConfig, formatInTz, positionMail } = await import("./email.server");
       const cfg = await getMailConfig();
       const currency = prof.currency ?? "USD";
       const symbol = String(pos.symbol ?? "XAUUSD");
@@ -183,29 +168,10 @@ export const closePosition = createServerFn({ method: "POST" })
       const mins = Math.max(1, Math.round(durationMs / 60000));
       const durationLabel = mins < 60 ? `${mins} min` : `${(mins / 60).toFixed(1)} h`;
       await sendTransactionalEmail({
-        to: prof.email,
-        adminEmail: cfg.email,
-        subject: `Position closed — ${pl >= 0 ? "+" : ""}${pl.toFixed(2)} ${currency}`,
-        payload: {
-          title: "Position closed",
-          preheader: `Your ${pos.side} ${symbol} position has been closed.`,
-          greeting: `Hello ${prof.display_name ?? "trader"},`,
-          intro: `Your ${pos.side} position on ${symbol} has been closed. The realized P/L has been credited to your trading balance.`,
-          rows: [
-            { label: "Symbol", value: symbol },
-            { label: "Side", value: String(pos.side), accent: pos.side === "Buy" ? "profit" : "loss" },
-            { label: "Volume", value: `${Number(pos.lot).toFixed(2)} lot` },
-            { label: "Open price", value: Number(pos.open_price).toFixed(3) },
-            { label: "Close price", value: closePrice.toFixed(3) },
-            { label: "Duration", value: durationLabel },
-            { label: "Closed at", value: formatInTz(cfg.timezone, closedAt) },
-            { label: "Realized P/L", value: `${pl >= 0 ? "+" : ""}${pl.toFixed(2)} ${currency}`, accent: pl >= 0 ? "profit" : "loss" },
-            ...(newBalance !== undefined
-              ? [{ label: "New balance", value: `${newBalance.toFixed(2)} ${currency}` }]
-              : []),
-          ],
-          reference: pos.id,
-        },
+        to: prof.email, adminEmail: cfg.email,
+        ...positionMail({ language: lang, closed: true, name: prof.display_name, side: pos.side === 'Sell' ? 'Sell' : 'Buy',
+          symbol, lot: Number(pos.lot), openPrice: Number(pos.open_price), closePrice, duration: durationLabel,
+          date: formatInTz(cfg.timezone, closedAt), pl, currency, balance: newBalance, reference: pos.id }),
       });
     }
 
