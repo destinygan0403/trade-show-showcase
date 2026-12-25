@@ -110,6 +110,21 @@ export function useSetMyLanguage() {
   });
 }
 
+export type PublicSettings = Database["public"]["Functions"]["get_public_settings"]["Returns"][number];
+
+// What a signed-in user may see of the settings; the full row is admin-only.
+export function usePublicSettings() {
+  return useQuery({
+    queryKey: ["settings", "public"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_public_settings").maybeSingle();
+      if (error) throw error;
+      return data as PublicSettings | null;
+    },
+  });
+}
+
+// Admin only.
 export function useAppSettings() {
 
   return useQuery({

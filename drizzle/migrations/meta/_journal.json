@@ -8,6 +8,13 @@
       "when": 1797978648962,
       "tag": "0000_profile_language_and_currency",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798194893108,
+      "tag": "0001_restrict_app_settings_read",
+      "breakpoints": true
     }
   ]
 }

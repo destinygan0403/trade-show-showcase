@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 import { X, Copy, Check as CheckIcon, QrCode, Gift, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import QRCode from "qrcode";
-import { useAppSettings, useMyProfile, useRequestTransaction } from "@/lib/data";
+import { usePublicSettings, useMyProfile, useRequestTransaction } from "@/lib/data";
 import { SYMBOLS, DEFAULT_SYMBOL } from "@/lib/symbols";
 import { useT } from "@/lib/i18n";
 
 /* ---------- Broker top-up (single deposit method / blocked withdrawals) ---------- */
 export function BrokerTopUpModal({ open, onClose, userId }: { open: boolean; onClose: () => void; userId: string }) {
-  const settings = useAppSettings();
+  const settings = usePublicSettings();
   const req = useRequestTransaction();
   const profile = useMyProfile(userId);
   const currency = profile.data?.currency ?? "USD";
@@ -174,7 +174,7 @@ export function TransactionModal({
   const [reference, setReference] = useState("");
   const [destination, setDestination] = useState("");
   const [card, setCard] = useState({ number: "", exp: "", cvc: "" });
-  const settings = useAppSettings();
+  const settings = usePublicSettings();
   const profile = useMyProfile(userId);
   const req = useRequestTransaction();
   const t = useT();

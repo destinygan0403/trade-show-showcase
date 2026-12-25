@@ -279,6 +279,20 @@ export type Database = {
         Args: { _delta: number; _user_id: string }
         Returns: number
       }
+      get_public_settings: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          brand_name: string
+          broker_address: string
+          broker_qr_url: string
+          broker_topup_enabled: boolean
+          deposit_bank_beneficiary: string
+          deposit_bank_name: string
+          deposit_btc_address: string
+          deposit_iban: string
+          deposit_usdt_address: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

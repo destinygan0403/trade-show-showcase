@@ -20,7 +20,7 @@ import { useSession } from "@/lib/session";
 import { formatMoney, formatNumber } from "@/lib/format";
 import {
   useAdminDeleteTransaction,
-  useAppSettings,
+  usePublicSettings,
 
   useClosePosition,
   useIsAdmin,
@@ -51,7 +51,7 @@ export function Dashboard() {
   const isAdmin = useIsAdmin(userId);
   const openPos = useOpenPosition();
   const closePos = useClosePosition();
-  const settings = useAppSettings();
+  const settings = usePublicSettings();
   const transactions = useMyTransactions(userId);
   const history = transactions.data ?? [];
   const delTx = useAdminDeleteTransaction();
